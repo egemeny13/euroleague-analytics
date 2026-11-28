@@ -846,3 +846,21 @@ Decided by Claude from measurement; not yet reviewed by the owner.
 `v_foul_event` and the MCP fouls tool still list only Decision 88's codes, so
 game 52 under-counts one committed foul until a migration (owner-approved apply)
 adds `CMT2`.
+
+## 95. Reader access to source application timestamps
+
+The owner approved a three-column SELECT grant on 2026-11-28 in the hub
+conversation, immediately before application. Point-in-time consumers need
+`game_source_state.season_code`, `gamecode` and `applied_at` to reject source
+versions that were unavailable at their forecast cutoff. Do not replace this
+gate with game date or assume the latest warehouse payload existed historically.
+
+Migration 0033 grants only those columns to the existing `el_reader`; checksum
+columns, writes, `anon` and `authenticated` remain inaccessible. Existing RLS
+and role attributes are unchanged. Up/down/up/down passed nineteen privilege
+probes on a disposable PostgreSQL 17 cluster, stopped after verification.
+
+Applied through Supabase MCP as `20261128171710`, name
+`elcore_reader_provenance_columns`. Read-only verification confirmed all six
+column privilege states and successful team/player features for three scheduled
+E2026 fixtures. This grants no deployment or unrelated production-write approval.
