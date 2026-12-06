@@ -65,6 +65,13 @@ rehearsed with synthetic recorded loads; production dates were not fabricated.
 - `el_get_referee_stats` has no sort, minimum-games filter or league
   baseline; it returns all 62 rows.
 - Current-season bios (height, birth date, country) are empty for E2026.
+- No future fixtures in the warehouse (games from the next round return 0 rows);
+  a schedule ingest is needed for countdowns and "tonight" features.
+- `v_team_game_log` is also missing (`el_get_game_log` with a team fails).
+- `age_on_season_start` looks one year low (e.g. a player born 1995-12-12
+  shows 28 for E2025; he was 29 on 2025-10-01). Check the reference date.
+- One observed load landed about 38 h after the last game; a post-buzzer
+  ingest is needed if the platform wants data about 20 minutes after games.
 
 
 ### Needs verification now
