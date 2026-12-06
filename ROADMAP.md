@@ -134,6 +134,10 @@ Nothing so far measures it.
 - **Historical seasons in a hosted warehouse (R-12):** rehearsed on E2023
   (`docs/HISTORICAL_WAREHOUSE_REHEARSAL_REPORT.md`); all seasons project to about
   2 GB, so this waits on a sponsor-funded paid project (Decisions 32, 33, 37).
+  **Unblocked by the owner on 2026-12-07:** he will buy Supabase Pro himself and wants every season
+  loaded into the warehouse (platform reason: career facts, archive records, the "Ortak Oyuncu"
+  game). Next: a plan for loading E2007-E2023 from the archive, with storage measured against the Pro
+  quota, then a Decision entry.
 - **EuroCup loading** (Decision 11): schema-ready, needs a storage measurement.
 - **Tier C row narrowing:** a table rewrite for about 28 MB, judged not worth it.
 - **Two- and three-player lineup combinations:** postponed by the owner.
