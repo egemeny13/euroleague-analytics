@@ -50,6 +50,22 @@ Historical E2024/E2025 progress remains blocked on a truthful successful-load
 timestamp: preflight found no historical application records. The backfill was
 rehearsed with synthetic recorded loads; production dates were not fabricated.
 
+### Found by live tool tests (2026-12-06)
+
+- The MCP's database still lacks `v_standings`, `v_shot_profile` and
+  `v_player_game_log`, so `el_get_standings`, `el_get_shot_profile` and
+  `el_get_game_log` fail. This is the "apply migrations 0030-0032" item above;
+  priority raised, since standings block several planned uses.
+- A player name with Turkish letters ("Şanlı") fails with a UTF-8 surrogate
+  error, while "Sanli" works. Cause unverified (client stdin or server).
+  Fold diacritics in the resolver either way.
+- The clutch team response puts clutch-only ratings (7 games) next to
+  season-scope fields (13 games) in one row. Label the scope per field or
+  split them.
+- `el_get_referee_stats` has no sort, minimum-games filter or league
+  baseline; it returns all 62 rows.
+- Current-season bios (height, birth date, country) are empty for E2026.
+
 
 ### Needs verification now
 
