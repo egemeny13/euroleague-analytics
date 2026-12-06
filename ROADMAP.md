@@ -72,6 +72,9 @@ rehearsed with synthetic recorded loads; production dates were not fabricated.
   shows 28 for E2025; he was 29 on 2025-10-01). Check the reference date.
 - One observed load landed about 38 h after the last game; a post-buzzer
   ingest is needed if the platform wants data about 20 minutes after games.
+- Possession `duration_seconds` runs from the possession's first event to its
+  last, so most rows read 0 s. Add a real length (previous possession's end
+  to this one's end) or rename the field.
 
 
 ### Needs verification now
