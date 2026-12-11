@@ -333,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
 
     database_settings, storage_settings = _settings()
     session = requests.Session()
-    session.headers.update({"User-Agent": USER_AGENT})
+    session.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
 
     try:
         with psycopg.connect(
