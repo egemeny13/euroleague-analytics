@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import queue
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -14,6 +17,7 @@ from euroleague.config import DatabaseSettings
 
 DEFAULT_DAILY_ROW_LIMIT = 50_000
 MAXIMUM_RESPONSE_ROWS = 200
+DEFAULT_USAGE_POOL_SIZE = 3
 USAGE_DATABASE_URL_ENV_VAR = "MCP_USAGE_DATABASE_URL"
 
 
@@ -71,11 +75,113 @@ class InMemoryUsageStore:
         return BudgetState(daily_limit=limit, remaining_rows=limit - self._usage[key])
 
 
-@dataclass(frozen=True)
 class PostgresUsageStore:
-    """Write reservations through the separate insert-only database identity."""
+    """Write reservations through the separate insert-only database identity.
 
-    connection_factory: Callable[[], Any]
+    Connections are pooled lazily (zero opened until the first reservation, at
+    most `max_size` concurrent connections) following the same LifoQueue +
+    threading.Lock convention as `pool.py`, avoiding per-call TCP/TLS
+    handshakes while keeping zero extra third-party dependencies.
+    """
+
+    def __init__(
+        self,
+        connection_factory: Callable[[], Any],
+        *,
+        max_size: int = DEFAULT_USAGE_POOL_SIZE,
+    ) -> None:
+        if max_size < 1:
+            raise ValueError(f"max_size must be 1 or more, got {max_size}.")
+        self.connection_factory = connection_factory
+        self._max_size = max_size
+        self._idle: queue.LifoQueue[Any] = queue.LifoQueue()
+        self._all: list[Any] = []
+        self._created = 0
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def _acquire(self) -> Any:
+        """Take an idle connection, lazily growing the pool up to `max_size`."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Usage connection pool is closed.")
+
+        with contextlib.suppress(queue.Empty):
+            connection = self._idle.get_nowait()
+            with self._lock:
+                if self._closed:
+                    with contextlib.suppress(Exception):
+                        connection.close()
+                    raise RuntimeError("Usage connection pool is closed.")
+            return connection
+
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("Usage connection pool is closed.")
+            may_grow = self._created < self._max_size
+            if may_grow:
+                self._created += 1
+
+        if not may_grow:
+            connection = self._idle.get()
+            with self._lock:
+                if self._closed:
+                    with contextlib.suppress(Exception):
+                        connection.close()
+                    raise RuntimeError("Usage connection pool is closed.")
+            return connection
+
+        try:
+            connection = self.connection_factory()
+        except Exception:
+            with self._lock:
+                self._created -= 1
+            raise
+
+        with self._lock:
+            if self._closed:
+                self._created -= 1
+                with contextlib.suppress(Exception):
+                    connection.close()
+                raise RuntimeError("Usage connection pool is closed.")
+            self._all.append(connection)
+        return connection
+
+    def _release(self, connection: Any) -> None:
+        """Return a healthy connection for reuse, or close it if shutting down."""
+        with self._lock:
+            closed = self._closed
+        if closed:
+            with contextlib.suppress(Exception):
+                connection.close()
+            return
+        self._idle.put(connection)
+
+    def _discard(self, connection: Any) -> None:
+        """Close and drop a broken connection, freeing its slot for a replacement."""
+        with contextlib.suppress(Exception):
+            connection.close()
+        with self._lock:
+            self._all = [existing for existing in self._all if existing is not connection]
+            self._created = max(0, self._created - 1)
+
+    def close(self) -> None:
+        """Close every pooled connection. Safe to call more than once."""
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            connections = list(self._all)
+            self._all.clear()
+            self._created = 0
+        while True:
+            try:
+                self._idle.get_nowait()
+            except queue.Empty:
+                break
+        for connection in connections:
+            with contextlib.suppress(Exception):
+                connection.close()
 
     def reserve(self, subject: str, usage_date: date, rows: int, limit: int) -> BudgetState:
         del limit
@@ -99,8 +205,8 @@ class PostgresUsageStore:
         operation: str,
         row_delta: int,
     ) -> BudgetState:
-        try:
-            connection = self.connection_factory()
+        for attempt in range(2):
+            connection = self._acquire()
             try:
                 with connection.cursor() as cursor:
                     # Migration 0018. The writer holds EXECUTE on this function
@@ -115,13 +221,23 @@ class PostgresUsageStore:
                         (uuid4(), subject, usage_date, operation, row_delta),
                     )
                     daily_limit, remaining_rows = cursor.fetchone()
+            except psycopg.OperationalError, psycopg.InterfaceError:
+                self._discard(connection)
+                if attempt == 1:
+                    raise
+                continue
+            except psycopg.errors.RaiseException as failure:
+                self._release(connection)
+                if "daily row budget exhausted" in str(failure).lower():
+                    raise RowBudgetExceeded from failure
+                raise
+            except Exception:
+                self._release(connection)
+                raise
+            else:
+                self._release(connection)
                 return BudgetState(daily_limit=daily_limit, remaining_rows=remaining_rows)
-            finally:
-                connection.close()
-        except psycopg.errors.RaiseException as failure:
-            if "daily row budget exhausted" in str(failure).lower():
-                raise RowBudgetExceeded from failure
-            raise
+        raise AssertionError("unreachable")
 
 
 def postgres_usage_store_from_env(values: dict[str, str]) -> PostgresUsageStore:

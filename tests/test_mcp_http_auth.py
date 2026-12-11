@@ -6,12 +6,16 @@ token introspection, and integration with the ASGI application.
 
 from __future__ import annotations
 
+import threading
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
 import anyio
 import httpx2
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from starlette.testclient import TestClient
 
 from euroleague.mcp.http_app import (
@@ -425,3 +429,108 @@ def test_main_fails_loudly_when_environment_is_missing() -> None:
 
     with patch.dict("os.environ", {}, clear=True):
         assert mcp_http_server.main() == 1
+
+
+def _make_rsa_keypair() -> tuple[Any, Any]:
+    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return private_key, private_key.public_key()
+
+
+def test_jwt_jwks_lookup_runs_off_the_event_loop_thread() -> None:
+    """JWKS fetches must run in a worker thread so they never stall Uvicorn's loop."""
+    private_key, public_key = _make_rsa_keypair()
+    token = jwt.encode(
+        {
+            "iss": "https://example-idp.com/",
+            "aud": "https://euroleague.fly.dev/mcp",
+            "sub": "auth0|alice",
+            "azp": "shared-pkce-client",
+            "scope": "read:warehouse",
+        },
+        private_key,
+        algorithm="RS256",
+    )
+
+    verifier = IntrospectionTokenVerifier(
+        introspection_url="https://example-idp.com/oauth2/introspect",
+        client_id="client-abc",
+        client_secret="shhh",
+        resource_url="https://euroleague.fly.dev/mcp",
+        issuer_url="https://example-idp.com",
+    )
+
+    seen_threads: list[int] = []
+
+    class _StubJWKSClient:
+        def get_signing_key_from_jwt(self, raw_token: str) -> Any:
+            seen_threads.append(threading.get_ident())
+            return SimpleNamespace(key=public_key)
+
+    verifier._jwks_client = _StubJWKSClient()
+
+    async def run() -> None:
+        loop_thread = threading.get_ident()
+        with patch("httpx2.AsyncClient.post") as mock_post:
+            result = await verifier.verify_token(token)
+        assert result is not None
+        assert result.subject == "auth0|alice"
+        assert result.client_id == "shared-pkce-client"
+        assert result.scopes == ["read:warehouse"]
+        assert seen_threads and seen_threads[0] != loop_thread
+        mock_post.assert_not_called()
+
+    anyio.run(run)
+
+
+def test_failed_jwt_never_falls_back_to_introspection() -> None:
+    """Forged or invalid 3-segment JWTs must be rejected locally without calling introspection."""
+    private_key, _ = _make_rsa_keypair()
+    _, wrong_public_key = _make_rsa_keypair()
+    forged_jwt = jwt.encode(
+        {
+            "iss": "https://example-idp.com/",
+            "aud": "https://euroleague.fly.dev/mcp",
+            "sub": "auth0|mallory",
+        },
+        private_key,
+        algorithm="RS256",
+    )
+
+    verifier = IntrospectionTokenVerifier(
+        introspection_url="https://example-idp.com/oauth2/introspect",
+        client_id="client-abc",
+        client_secret="shhh",
+        resource_url="https://euroleague.fly.dev/mcp",
+        issuer_url="https://example-idp.com",
+    )
+
+    class _StubJWKSClient:
+        def get_signing_key_from_jwt(self, raw_token: str) -> Any:
+            return SimpleNamespace(key=wrong_public_key)
+
+    verifier._jwks_client = _StubJWKSClient()
+
+    async def run() -> None:
+        with patch("httpx2.AsyncClient.post") as mock_post:
+            assert await verifier.verify_token(forged_jwt) is None
+            assert await verifier.verify_token("not.a.realjwt") is None
+        mock_post.assert_not_called()
+
+    anyio.run(run)
+
+
+def test_verifier_skips_introspection_when_url_is_blank() -> None:
+    verifier = IntrospectionTokenVerifier(
+        introspection_url="",
+        client_id="client-abc",
+        client_secret="shhh",
+        resource_url="https://euroleague.fly.dev/mcp",
+        issuer_url="https://example-idp.com",
+    )
+
+    async def run() -> None:
+        with patch("httpx2.AsyncClient.post") as mock_post:
+            assert await verifier.verify_token("opaque-token") is None
+        mock_post.assert_not_called()
+
+    anyio.run(run)

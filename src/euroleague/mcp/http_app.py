@@ -24,6 +24,8 @@ event loop would block every other request for the duration of the query.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -31,15 +33,20 @@ import os
 import time
 from collections.abc import Callable, Mapping
 from typing import Any
+from urllib.parse import urlparse
 
 import anyio
 import httpx2
 import mcp.types as types
+import psycopg
+from mcp.server.auth.handlers.metadata import ProtectedResourceMetadataHandler
 from mcp.server.auth.provider import AccessToken, TokenVerifier
+from mcp.server.auth.routes import build_resource_metadata_url
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
-from starlette.responses import JSONResponse
+from mcp.shared.auth import ProtectedResourceMetadata
+from starlette.responses import JSONResponse, RedirectResponse
 from starlette.routing import Route
 
 from euroleague.mcp.identity import SERVER_INFO, SERVER_INSTRUCTIONS
@@ -47,10 +54,37 @@ from euroleague.mcp.logging_setup import LOGGER_NAME
 from euroleague.mcp.oauth_proxy import PROXY_CLIENT_VARIABLE, proxy_base_url
 from euroleague.mcp.protocol import Tool
 from euroleague.mcp.ratelimit import RateLimitExceeded, RequestCap
-from euroleague.mcp.row_budget import DailyRowBudget, postgres_usage_store_from_env
+from euroleague.mcp.row_budget import (
+    DailyRowBudget,
+    RowBudgetExceeded,
+    postgres_usage_store_from_env,
+)
 from euroleague.mcp.tools import build_registry
 
 ANONYMOUS_SUBJECT = "anonymous"
+PUBLIC_SITE_URL = "https://euroleague.egemenyucelen.me"
+PROTECTED_RESOURCE_ROOT_PATH = "/.well-known/oauth-protected-resource"
+
+CORS_ALLOW_METHODS = "GET, POST, DELETE, OPTIONS"
+CORS_ALLOW_HEADERS = "Authorization, Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version"
+CORS_EXPOSE_HEADERS = "Mcp-Session-Id, WWW-Authenticate"
+
+# Legitimate browser-based MCP clients (local inspectors and hosted web apps)
+# send an Origin header on cross-origin requests to /mcp. Listing them here
+# keeps DNS rebinding protection enabled on Host and Origin while letting
+# browser clients connect.
+BROWSER_CLIENT_ORIGINS: tuple[str, ...] = (
+    "http://localhost",
+    "http://localhost:*",
+    "http://127.0.0.1",
+    "http://127.0.0.1:*",
+    "http://[::1]",
+    "http://[::1]:*",
+    "https://claude.ai",
+    "https://claude.com",
+    "https://chatgpt.com",
+    PUBLIC_SITE_URL,
+)
 
 # OFF BY DEFAULT, AND THE REASON IS A DISTINCTION THAT WAS GLOSSED ONCE ALREADY.
 # docs/AUTH0_CONFIGURATION.md records that `read:warehouse` was created because
@@ -195,12 +229,15 @@ class IntrospectionTokenVerifier(TokenVerifier):
         itself. Keeping that path would have left the exact hole the audience
         check closes, reachable by anyone holding any token from the tenant.
         """
-        # 1. Try JWT verification if it looks like a JWT
-        if self._jwks_client is not None and token.count(".") == 2:
+        # 1. Try JWT verification if it looks like a 3-segment JWT.
+        is_jwt_shape = token.count(".") == 2
+        if is_jwt_shape and self._jwks_client is not None:
             try:
                 import jwt
 
-                signing_key = self._jwks_client.get_signing_key_from_jwt(token)
+                signing_key = await asyncio.to_thread(
+                    self._jwks_client.get_signing_key_from_jwt, token
+                )
                 # The signature is verified here. The audience is compared
                 # afterwards by `acceptable_claims` rather than by PyJWT, because
                 # PyJWT matches the audience exactly and Auth0's issuer and
@@ -214,43 +251,50 @@ class IntrospectionTokenVerifier(TokenVerifier):
                     algorithms=["RS256"],
                     options={"verify_aud": False},
                 )
-                refusal = acceptable_claims(
-                    claims,
-                    resource_url=self.resource_url,
-                    issuer_url=self.issuer_url,
-                    required_scope=self.required_scope,
-                )
-                if refusal is not None:
-                    self._refuse(refusal, "JWT")
-                    return None
-                scopes = scopes_from_claims(claims)
-                client_id_val = (
-                    claims.get("client_id")
-                    or claims.get("azp")
-                    or claims.get("sub")
-                    or ANONYMOUS_SUBJECT
-                )
-                exp_val = claims.get("exp")
-                expires_at = (
-                    int(exp_val)
-                    if exp_val is not None and isinstance(exp_val, (int, float))
-                    else None
-                )
-                sub_val = claims.get("sub")
-                subject = str(sub_val) if sub_val is not None else None
-                return AccessToken(
-                    token=token,
-                    client_id=str(client_id_val),
-                    scopes=scopes,
-                    expires_at=expires_at,
-                    resource=self.resource_url,
-                    subject=subject,
-                    claims=claims,
-                )
-            except Exception:
-                pass
+            except Exception as failure:
+                self._refuse(f"JWT verification failed ({type(failure).__name__})", "JWT")
+                return None
 
-        # 2. Try RFC 7662 POST introspection
+            refusal = acceptable_claims(
+                claims,
+                resource_url=self.resource_url,
+                issuer_url=self.issuer_url,
+                required_scope=self.required_scope,
+            )
+            if refusal is not None:
+                self._refuse(refusal, "JWT")
+                return None
+            scopes = scopes_from_claims(claims)
+            client_id_val = (
+                claims.get("client_id")
+                or claims.get("azp")
+                or claims.get("sub")
+                or ANONYMOUS_SUBJECT
+            )
+            exp_val = claims.get("exp")
+            expires_at = (
+                int(exp_val) if exp_val is not None and isinstance(exp_val, (int, float)) else None
+            )
+            sub_val = claims.get("sub")
+            subject = str(sub_val) if sub_val is not None else None
+            return AccessToken(
+                token=token,
+                client_id=str(client_id_val),
+                scopes=scopes,
+                expires_at=expires_at,
+                resource=self.resource_url,
+                subject=subject,
+                claims=claims,
+            )
+
+        # 2. Try RFC 7662 POST introspection for opaque tokens only.
+        # A 3-segment JWT that failed local verification (or could not be
+        # verified locally) must never fall through to introspection: posting
+        # forged or expired JWTs to an upstream endpoint wastes latency and
+        # client credentials.
+        if is_jwt_shape or not self.introspection_url.strip():
+            return None
+
         try:
             async with httpx2.AsyncClient(timeout=self.timeout_seconds) as client:
                 response = await client.post(
@@ -357,8 +401,6 @@ def determine_allowed_hosts(env: Mapping[str, str]) -> list[str] | None:
 
     Derives from MCP_ALLOWED_HOSTS if set, otherwise from the hostname in MCP_RESOURCE_URL.
     """
-    from urllib.parse import urlparse
-
     allowed_env = env.get("MCP_ALLOWED_HOSTS")
     if allowed_env:
         return [h.strip() for h in allowed_env.split(",") if h.strip()]
@@ -566,7 +608,7 @@ def build_app(
                 "tool_call",
                 extra=_call_record(tool.name, "error", started, type(failure).__name__),
             )
-            return _tool_error(str(failure))
+            return _tool_error(_safe_tool_error_message(failure))
 
         _LOGGER.info("tool_call", extra=_call_record(tool.name, "ok", started))
         return types.CallToolResult(
@@ -584,6 +626,10 @@ def build_app(
         on_call_tool=on_call_tool,
     )
 
+    async def root_redirect(request: Any) -> RedirectResponse:
+        """Send browsers that land on the API origin to the public product site."""
+        return RedirectResponse(PUBLIC_SITE_URL, status_code=302)
+
     async def healthz(request: Any) -> JSONResponse:
         """Liveness plus the running version, so a report can name what served it."""
         return JSONResponse(
@@ -595,25 +641,146 @@ def build_app(
             }
         )
 
-    return server.streamable_http_app(
+    app = server.streamable_http_app(
         auth=auth_settings,
         token_verifier=verifier,
         custom_starlette_routes=[
+            Route("/", root_redirect, methods=["GET"]),
             Route("/healthz", healthz, methods=["GET"]),
+            *_root_protected_resource_route(auth_settings),
             *(custom_routes or []),
         ],
         transport_security=_transport_security(allowed_hosts),
     )
+
+    store = getattr(row_budget, "store", None)
+    close_store = getattr(store, "close", None)
+    if callable(close_store):
+        original_lifespan = app.router.lifespan_context
+
+        @contextlib.asynccontextmanager
+        async def lifespan_with_usage_cleanup(inner_app: Any) -> Any:
+            try:
+                async with original_lifespan(inner_app):
+                    yield
+            finally:
+                close_store()
+
+        app.router.lifespan_context = lifespan_with_usage_cleanup
+
+    return _MCPCORSMiddleware(app)
+
+
+def _is_cors_path(path: str) -> bool:
+    """Return True for MCP, OAuth discovery, registration, and token endpoints."""
+    return (
+        path == "/mcp"
+        or path.startswith("/.well-known/")
+        or path in ("/oauth/register", "/oauth/token")
+    )
+
+
+class _MCPCORSMiddleware:
+    """Outer ASGI CORS layer running before authentication and transport security.
+
+    Browser MCP clients send an unauthenticated OPTIONS preflight before POSTing
+    to `/mcp`, and require `Access-Control-Expose-Headers` on both 401 and 200
+    responses to read `WWW-Authenticate` and `Mcp-Session-Id`.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        if not _is_cors_path(path):
+            await self.app(scope, receive, send)
+            return
+
+        if scope.get("method", "").upper() == "OPTIONS":
+            headers = [
+                (b"access-control-allow-origin", b"*"),
+                (b"access-control-allow-methods", CORS_ALLOW_METHODS.encode("latin-1")),
+                (b"access-control-allow-headers", CORS_ALLOW_HEADERS.encode("latin-1")),
+                (b"access-control-expose-headers", CORS_EXPOSE_HEADERS.encode("latin-1")),
+                (b"content-length", b"0"),
+            ]
+            await send({"type": "http.response.start", "status": 204, "headers": headers})
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        async def send_with_cors(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                raw_headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower()
+                    not in (b"access-control-allow-origin", b"access-control-expose-headers")
+                ]
+                raw_headers.append((b"access-control-allow-origin", b"*"))
+                raw_headers.append(
+                    (b"access-control-expose-headers", CORS_EXPOSE_HEADERS.encode("latin-1"))
+                )
+                message = {**message, "headers": raw_headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_cors)
+
+
+def _root_protected_resource_route(auth_settings: AuthSettings | None) -> list[Route]:
+    """Mount RFC 9728 protected resource metadata at the root well-known path too.
+
+    The SDK registers `/.well-known/oauth-protected-resource<resource_path>`
+    (for example `/.well-known/oauth-protected-resource/mcp`). Some MCP clients
+    fetch the root alias directly; serve the identical document there.
+    """
+    if auth_settings is None or auth_settings.resource_server_url is None:
+        return []
+    metadata_url = build_resource_metadata_url(auth_settings.resource_server_url)
+    if urlparse(str(metadata_url)).path == PROTECTED_RESOURCE_ROOT_PATH:
+        return []
+    metadata = ProtectedResourceMetadata(
+        resource=auth_settings.resource_server_url,
+        authorization_servers=[auth_settings.issuer_url],
+        scopes_supported=auth_settings.required_scopes,
+    )
+    handler = ProtectedResourceMetadataHandler(metadata)
+    return [Route(PROTECTED_RESOURCE_ROOT_PATH, endpoint=handler.handle, methods=["GET"])]
 
 
 def _transport_security(allowed_hosts: list[str] | None) -> TransportSecuritySettings | None:
     """Name the hostnames this server answers to, or leave the SDK's default alone."""
     if not allowed_hosts:
         return None
+    origins = list(
+        dict.fromkeys([*(f"https://{host}" for host in allowed_hosts), *BROWSER_CLIENT_ORIGINS])
+    )
     return TransportSecuritySettings(
         allowed_hosts=list(allowed_hosts),
-        allowed_origins=[f"https://{host}" for host in allowed_hosts],
+        allowed_origins=origins,
     )
+
+
+def _safe_tool_error_message(failure: Exception) -> str:
+    """Return a caller-safe message without leaking database or transport internals.
+
+    Validation, resolution, row-budget, and rate-limit errors carry messages
+    written specifically for the caller to act on. Query timeouts return a
+    generic timeout explanation. Unexpected failures return a generic internal
+    error so connection strings, SQL fragments, or pool details never leak.
+    """
+    if isinstance(failure, ValueError | RowBudgetExceeded | RateLimitExceeded):
+        return str(failure)
+    if isinstance(failure, psycopg.errors.QueryCanceled):
+        return (
+            "The query timed out before finishing. "
+            "Narrow the filters or reduce the page size, then try again."
+        )
+    return "Internal server error"
 
 
 def _tool_error(message: str) -> types.CallToolResult:

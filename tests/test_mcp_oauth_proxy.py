@@ -30,10 +30,12 @@ from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
 from euroleague.mcp.oauth_proxy import (
+    MAX_TOKEN_BODY_BYTES,
     UpstreamUnavailable,
     oauth_proxy_routes,
     proxy_base_url,
 )
+from euroleague.mcp.ratelimit import RequestCap
 
 SHARED_CLIENT_ID = "test-shared-client-id"
 RESOURCE = "https://euroleague-analytics-mcp.fly.dev/mcp"
@@ -75,12 +77,20 @@ class _StubUpstream:
         return self.token_status, self.token_body, "application/json"
 
 
-def _client(upstream: _StubUpstream | None = None, environment: dict[str, str] | None = None):
+def _client(
+    upstream: _StubUpstream | None = None,
+    environment: dict[str, str] | None = None,
+    *,
+    token_cap: RequestCap | None = None,
+    max_token_body_bytes: int = MAX_TOKEN_BODY_BYTES,
+):
     stub = upstream or _StubUpstream()
     routes = oauth_proxy_routes(
         environment if environment is not None else ENVIRONMENT,
         fetch_metadata=stub.metadata,
         post_token=stub.post_token,
+        token_cap=token_cap,
+        max_token_body_bytes=max_token_body_bytes,
     )
     return TestClient(Starlette(routes=routes), base_url=BASE), stub
 
@@ -196,14 +206,65 @@ def test_authorize_keeps_an_audience_the_client_supplied_itself() -> None:
     client, _ = _client()
     response = client.get(
         "/oauth/authorize",
-        params={"response_type": "code", "audience": "https://elsewhere.example.com"},
+        params={
+            "response_type": "code",
+            "audience": "https://elsewhere.example.com",
+            "code_challenge": "abc123",
+            "code_challenge_method": "S256",
+        },
         follow_redirects=False,
     )
 
+    assert response.status_code == 302
     from urllib.parse import parse_qs, urlparse
 
     sent = parse_qs(urlparse(response.headers["location"]).query)
     assert sent["audience"] == ["https://elsewhere.example.com"]
+
+
+@pytest.mark.parametrize("empty_audience", ["", "   "])
+def test_authorize_replaces_empty_audience_with_resource_url(empty_audience: str) -> None:
+    """An empty ?audience= must never be forwarded empty to Auth0."""
+    client, _ = _client()
+    response = client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "audience": empty_audience,
+            "code_challenge": "abc123",
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    from urllib.parse import parse_qs, urlparse
+
+    sent = parse_qs(urlparse(response.headers["location"]).query)
+    assert sent["audience"] == [RESOURCE]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"response_type": "code"},
+        {"response_type": "code", "code_challenge": "abc123"},
+        {"response_type": "code", "code_challenge": "abc123", "code_challenge_method": "plain"},
+        {"response_type": "code", "code_challenge": "   ", "code_challenge_method": "S256"},
+        {"response_type": "code", "code_challenge_method": "S256"},
+    ],
+)
+def test_authorize_rejects_missing_or_non_s256_pkce(params: dict[str, str]) -> None:
+    """Requests without PKCE S256 must fail with 400 and never hit upstream."""
+    client, stub = _client()
+    response = client.get("/oauth/authorize", params=params, follow_redirects=False)
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "error": "invalid_request",
+        "error_description": "PKCE with code_challenge_method=S256 is required",
+    }
+    assert stub.metadata_calls == 0
 
 
 def test_token_forwards_the_form_upstream_and_returns_the_answer_verbatim() -> None:
@@ -255,6 +316,92 @@ def test_upstream_metadata_is_fetched_once_and_reused() -> None:
     client, stub = _client()
     client.get("/.well-known/oauth-authorization-server")
     client.get("/.well-known/openid-configuration")
-    client.get("/oauth/authorize", params={"response_type": "code"}, follow_redirects=False)
+    response = client.get(
+        "/oauth/authorize",
+        params={
+            "response_type": "code",
+            "code_challenge": "abc123",
+            "code_challenge_method": "S256",
+        },
+        follow_redirects=False,
+    )
 
+    assert response.status_code == 302
     assert stub.metadata_calls == 1
+
+
+def test_token_rate_limits_per_client_ip_before_calling_upstream() -> None:
+    """Per-IP cap prevents an unauthenticated caller from exhausting Auth0's rate limit."""
+    now = [100.0]
+    cap = RequestCap(limit=2, window_seconds=60.0, clock=lambda: now[0])
+    client, stub = _client(token_cap=cap)
+
+    for _ in range(2):
+        ok = client.post(
+            "/oauth/token",
+            data={"grant_type": "authorization_code", "code": "abc"},
+            headers={"Fly-Client-IP": "203.0.113.10"},
+        )
+        assert ok.status_code == 200
+
+    limited = client.post(
+        "/oauth/token",
+        data={"grant_type": "authorization_code", "code": "abc"},
+        headers={"Fly-Client-IP": "203.0.113.10"},
+    )
+    assert limited.status_code == 429
+    assert limited.json()["error"] == "temporarily_unavailable"
+    assert "retry-after" in limited.headers
+    assert len(stub.token_forms) == 2
+
+    # A different IP still has its own allowance.
+    other_ip = client.post(
+        "/oauth/token",
+        data={"grant_type": "authorization_code", "code": "abc"},
+        headers={"Fly-Client-IP": "203.0.113.11"},
+    )
+    assert other_ip.status_code == 200
+    assert len(stub.token_forms) == 3
+
+    # Advancing past the window restores the first IP.
+    now[0] = 161.0
+    recovered = client.post(
+        "/oauth/token",
+        data={"grant_type": "authorization_code", "code": "abc"},
+        headers={"Fly-Client-IP": "203.0.113.10"},
+    )
+    assert recovered.status_code == 200
+
+
+def test_token_rejects_oversized_request_body_with_413() -> None:
+    """Bodies larger than the 16 KB cap are rejected before reaching upstream."""
+    client, stub = _client()
+    oversized = "x" * (MAX_TOKEN_BODY_BYTES + 1)
+    response = client.post(
+        "/oauth/token",
+        content=f"grant_type=authorization_code&code={oversized}",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"] == "invalid_request"
+    assert stub.token_forms == []
+
+
+def test_token_rejects_oversized_streamed_body_without_content_length() -> None:
+    """Streaming bodies without a truthful Content-Length are still capped at 413."""
+    client, stub = _client(max_token_body_bytes=64)
+
+    def chunks():
+        yield b"grant_type=authorization_code&code="
+        yield b"a" * 100
+
+    response = client.post(
+        "/oauth/token",
+        content=chunks(),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"] == "invalid_request"
+    assert stub.token_forms == []

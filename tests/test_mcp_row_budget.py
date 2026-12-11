@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,6 +10,7 @@ import psycopg
 import pytest
 
 from euroleague.mcp.row_budget import (
+    DEFAULT_USAGE_POOL_SIZE,
     DailyRowBudget,
     InMemoryUsageStore,
     PostgresUsageStore,
@@ -249,3 +251,227 @@ def test_a_recreated_postgres_store_keeps_the_daily_usage() -> None:
     )
     with pytest.raises(RowBudgetExceeded):
         restarted_process.run("anonymous", lambda: {"row_count": 1})
+
+
+def test_postgres_usage_store_opens_lazily_reuses_connections_and_closes_cleanly() -> None:
+    created: list[FakeConnection] = []
+
+    class FakeCursor:
+        def __enter__(self) -> FakeCursor:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, statement: str, parameters: object) -> None:
+            pass
+
+        def fetchone(self) -> tuple[int, int]:
+            return (50_000, 49_800)
+
+    class FakeConnection:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def cursor(self) -> FakeCursor:
+            assert not self.closed
+            return FakeCursor()
+
+        def close(self) -> None:
+            self.closed = True
+
+    def factory() -> FakeConnection:
+        conn = FakeConnection()
+        created.append(conn)
+        return conn
+
+    store = PostgresUsageStore(factory)
+    assert created == [], "pool must open lazily with zero initial connections"
+
+    usage_date = datetime(2026, 8, 28, tzinfo=UTC).date()
+    store.reserve("alice", usage_date, 200, 50_000)
+    store.settle("alice", usage_date, 200, 10, 50_000)
+    store.reserve("bob", usage_date, 200, 50_000)
+
+    assert len(created) == 1, "sequential calls must reuse one pooled connection"
+    assert not created[0].closed
+
+    store.close()
+    assert created[0].closed
+    # Calling close twice is idempotent.
+    store.close()
+
+    with pytest.raises(RuntimeError, match="closed"):
+        store.reserve("alice", usage_date, 200, 50_000)
+
+
+def test_postgres_usage_store_caps_concurrent_connections_at_max_size() -> None:
+    created = 0
+    in_flight = 0
+    peak_in_flight = 0
+    gate = threading.Barrier(DEFAULT_USAGE_POOL_SIZE)
+    lock = threading.Lock()
+
+    class FakeCursor:
+        def __enter__(self) -> FakeCursor:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, statement: str, parameters: object) -> None:
+            nonlocal in_flight, peak_in_flight
+            with lock:
+                in_flight += 1
+                peak_in_flight = max(peak_in_flight, in_flight)
+            try:
+                gate.wait(timeout=2.0)
+            except threading.BrokenBarrierError:
+                pass
+            finally:
+                with lock:
+                    in_flight -= 1
+
+        def fetchone(self) -> tuple[int, int]:
+            return (50_000, 49_800)
+
+    class FakeConnection:
+        def cursor(self) -> FakeCursor:
+            return FakeCursor()
+
+        def close(self) -> None:
+            pass
+
+    def factory() -> FakeConnection:
+        nonlocal created
+        with lock:
+            created += 1
+        return FakeConnection()
+
+    store = PostgresUsageStore(factory)
+    usage_date = datetime(2026, 8, 28, tzinfo=UTC).date()
+    errors: list[BaseException] = []
+
+    def worker(i: int) -> None:
+        try:
+            store.reserve(f"user-{i}", usage_date, 10, 50_000)
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5.0)
+    store.close()
+
+    assert errors == []
+    assert created <= DEFAULT_USAGE_POOL_SIZE
+    assert peak_in_flight <= DEFAULT_USAGE_POOL_SIZE
+
+
+def test_postgres_usage_store_discards_broken_connection_and_retries_once() -> None:
+    created: list[FakeConnection] = []
+
+    class FakeCursor:
+        def __init__(self, conn: FakeConnection) -> None:
+            self.conn = conn
+
+        def __enter__(self) -> FakeCursor:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, statement: str, parameters: object) -> None:
+            if self.conn.fail_once:
+                self.conn.fail_once = False
+                raise psycopg.OperationalError("server closed the connection unexpectedly")
+
+        def fetchone(self) -> tuple[int, int]:
+            return (50_000, 49_800)
+
+    class FakeConnection:
+        def __init__(self, fail_once: bool) -> None:
+            self.fail_once = fail_once
+            self.closed = False
+
+        def cursor(self) -> FakeCursor:
+            return FakeCursor(self)
+
+        def close(self) -> None:
+            self.closed = True
+
+    def factory() -> FakeConnection:
+        conn = FakeConnection(fail_once=(len(created) == 0))
+        created.append(conn)
+        return conn
+
+    store = PostgresUsageStore(factory)
+    state = store.reserve("alice", datetime(2026, 8, 28, tzinfo=UTC).date(), 200, 50_000)
+
+    assert state.remaining_rows == 49_800
+    assert len(created) == 2
+    assert created[0].closed, "broken connection must be discarded and closed"
+    assert not created[1].closed, "healthy replacement stays pooled for reuse"
+    store.close()
+    assert created[1].closed
+
+
+def test_postgres_usage_store_from_env_pools_monkeypatched_psycopg_connect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    connect_calls: list[dict[str, object]] = []
+
+    class FakeCursor:
+        def __enter__(self) -> FakeCursor:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
+        def execute(self, statement: str, parameters: object) -> None:
+            pass
+
+        def fetchone(self) -> tuple[int, int]:
+            return (50_000, 49_990)
+
+    class FakeConnection:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def cursor(self) -> FakeCursor:
+            return FakeCursor()
+
+        def close(self) -> None:
+            self.closed = True
+
+    connections: list[FakeConnection] = []
+
+    def fake_connect(url: str, **kwargs: object) -> FakeConnection:
+        connect_calls.append({"url": url, **kwargs})
+        conn = FakeConnection()
+        connections.append(conn)
+        return conn
+
+    monkeypatch.setattr(psycopg, "connect", fake_connect)
+
+    store = postgres_usage_store_from_env(
+        {
+            "DATABASE_URL": "postgresql://el_reader:reader@example.invalid:5432/postgres",
+            "MCP_USAGE_DATABASE_URL": (
+                "postgresql://el_usage_writer:writer@example.invalid:5432/postgres"
+            ),
+        }
+    )
+    assert connect_calls == []
+
+    usage_date = datetime(2026, 8, 28, tzinfo=UTC).date()
+    store.reserve("alice", usage_date, 200, 50_000)
+    store.settle("alice", usage_date, 200, 10, 50_000)
+
+    assert len(connect_calls) == 1
+    assert connect_calls[0]["autocommit"] is True
+    assert connect_calls[0]["prepare_threshold"] is None
+    store.close()
+    assert connections[0].closed

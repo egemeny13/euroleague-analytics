@@ -349,3 +349,219 @@ def test_a_new_live_game_consumes_points_before_its_source_marker_can_advance(
 
     assert counts["raw_shot"] == 1
     assert calls == [("E2026", 7, "E", {"points": "body"})]
+
+
+# ---------------------------------------------------------------------------
+# Newly loaded live games populate person_game_link without crashing on v2 lag
+# ---------------------------------------------------------------------------
+
+
+def test_link_new_person_games_fetches_caches_builds_and_loads_links(monkeypatch, tmp_path) -> None:
+    """Break caught: newly loaded E2026 games never populate person_game_link."""
+    import shutil
+    from pathlib import Path
+
+    from euroleague.cache import ResponseCache
+
+    fixtures = Path("tests/fixtures/games/E2024")
+    cache = ResponseCache(tmp_path)
+    boxscore_dest = cache.path_for("E2026", "Boxscore", 1)
+    boxscore_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(fixtures / "Boxscore" / "1.json", boxscore_dest)
+
+    game_stats_bytes = (fixtures / "GameStats" / "1.json").read_bytes()
+    fetch_calls: list[tuple[str, int]] = []
+
+    class _FakeFetcher:
+        def fetch_game_stats(self, season_code: str, gamecode: int) -> None:
+            fetch_calls.append((season_code, gamecode))
+            path = cache.game_stats_path(season_code, gamecode)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(game_stats_bytes)
+
+    persisted: list[tuple[object, int, int]] = []
+
+    def _fake_load(connection, results):
+        assert len(results) == 1
+        persisted.append((connection, results[0].gamecode, len(results[0].links)))
+        return {"person_game_link": len(results[0].links), "games": len(results)}
+
+    monkeypatch.setattr(live_module, "load_person_game_links", _fake_load)
+    logs: list[str] = []
+    connection = object()
+
+    result = live_module.link_new_person_games(
+        connection,
+        cache,
+        "E2026",
+        [1],
+        fetcher=_FakeFetcher(),
+        progress=logs.append,
+    )
+
+    assert fetch_calls == [("E2026", 1)]
+    assert persisted == [(connection, 1, 24)]
+    assert result.links_loaded == 24
+    assert result.linked_games == (1,)
+    assert result.skipped_games == ()
+    assert any("linked=24" in line for line in logs)
+
+
+def test_link_new_person_games_reuses_cached_game_stats_without_fetching(
+    monkeypatch, tmp_path
+) -> None:
+    """Break caught: cached v2 GameStats is re-fetched instead of read from disk."""
+    import shutil
+    from pathlib import Path
+
+    from euroleague.cache import ResponseCache
+
+    fixtures = Path("tests/fixtures/games/E2024")
+    cache = ResponseCache(tmp_path)
+    boxscore_dest = cache.path_for("E2026", "Boxscore", 1)
+    boxscore_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(fixtures / "Boxscore" / "1.json", boxscore_dest)
+
+    stats_dest = cache.game_stats_path("E2026", 1)
+    stats_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(fixtures / "GameStats" / "1.json", stats_dest)
+
+    class _FetcherThatMustNotRun:
+        def fetch_game_stats(self, season_code: str, gamecode: int) -> None:
+            raise AssertionError(f"unexpected fetch for {season_code} game {gamecode}")
+
+    monkeypatch.setattr(
+        live_module,
+        "load_person_game_links",
+        lambda conn, results: {"person_game_link": len(results[0].links), "games": 1},
+    )
+
+    result = live_module.link_new_person_games(
+        object(),
+        cache,
+        "E2026",
+        [1],
+        fetcher=_FetcherThatMustNotRun(),
+        progress=lambda line: None,
+    )
+
+    assert result.links_loaded == 24
+    assert result.linked_games == (1,)
+    assert result.skipped_games == ()
+
+
+def test_link_new_person_games_skips_delayed_or_empty_game_stats_without_crashing(
+    monkeypatch, tmp_path
+) -> None:
+    """Break caught: a lagging v2 GameStats 404 or empty body aborts the nightly run."""
+    import shutil
+    from pathlib import Path
+
+    from euroleague.cache import ResponseCache
+    from euroleague.fetch import FetchError
+
+    fixtures = Path("tests/fixtures/games/E2024")
+    cache = ResponseCache(tmp_path)
+    for gamecode in (1, 2, 3):
+        boxscore_dest = cache.path_for("E2026", "Boxscore", gamecode)
+        boxscore_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fixtures / "Boxscore" / "1.json", boxscore_dest)
+
+    game_stats_bytes = (fixtures / "GameStats" / "1.json").read_bytes()
+
+    class _MixedFetcher:
+        def fetch_game_stats(self, season_code: str, gamecode: int) -> None:
+            if gamecode == 1:
+                raise FetchError("HTTP 404")
+            path = cache.game_stats_path(season_code, gamecode)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if gamecode == 2:
+                path.write_bytes(b'{"local":{"players":[]},"road":{"players":[]}}')
+            else:
+                path.write_bytes(game_stats_bytes)
+
+    loaded_gamecodes_seen: list[int] = []
+
+    def _fake_load(connection, results):
+        loaded_gamecodes_seen.append(results[0].gamecode)
+        return {"person_game_link": len(results[0].links), "games": 1}
+
+    monkeypatch.setattr(live_module, "load_person_game_links", _fake_load)
+    logs: list[str] = []
+
+    result = live_module.link_new_person_games(
+        object(),
+        cache,
+        "E2026",
+        [1, 2, 3],
+        fetcher=_MixedFetcher(),
+        progress=logs.append,
+    )
+
+    assert loaded_gamecodes_seen == [3]
+    assert result.links_loaded == 24
+    assert result.linked_games == (3,)
+    assert result.skipped_games == (1, 2)
+    assert any("skipped E2026 game 1" in line for line in logs)
+    assert any("skipped E2026 game 2" in line for line in logs)
+
+
+def test_run_live_pipeline_records_person_game_link_counts_and_skips_in_summary(
+    monkeypatch, tmp_path
+) -> None:
+    """Break caught: run_live_pipeline drops person_game_link results or fails when v2 lags."""
+    import shutil
+    from pathlib import Path
+
+    from euroleague.cache import ResponseCache
+    from euroleague.fetch import FetchError
+
+    fixtures = Path("tests/fixtures/games/E2024")
+    cache = ResponseCache(tmp_path)
+    schedule_path = cache.schedule_path("E2026")
+    schedule_path.parent.mkdir(parents=True, exist_ok=True)
+    schedule_path.write_text(
+        json.dumps({"data": [_game(1, played=True), _game(2, played=True)]}),
+        encoding="utf-8",
+    )
+    for code in (1, 2):
+        boxscore_dest = cache.path_for("E2026", "Boxscore", code)
+        boxscore_dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fixtures / "Boxscore" / "1.json", boxscore_dest)
+
+    game_stats_bytes = (fixtures / "GameStats" / "1.json").read_bytes()
+
+    class _PartialFetcher:
+        def fetch_game_stats(self, season_code: str, gamecode: int) -> None:
+            if gamecode == 2:
+                raise FetchError("v2 GameStats not published yet")
+            path = cache.game_stats_path(season_code, gamecode)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(game_stats_bytes)
+
+    monkeypatch.setattr(live_module, "loaded_gamecodes", lambda conn, season: set())
+    monkeypatch.setattr(live_module, "record_season_progress", lambda *args: None)
+    monkeypatch.setattr(live_module, "load_new_raw_games", lambda *args, **kwargs: {})
+    monkeypatch.setattr(live_module, "derive_new_games", lambda *args, **kwargs: {})
+    monkeypatch.setattr(live_module, "assert_live_games_gated", lambda *args, **kwargs: {})
+    monkeypatch.setattr(live_module, "record_cached_game_sources", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        live_module,
+        "load_person_game_links",
+        lambda conn, results: {"person_game_link": len(results[0].links), "games": 1},
+    )
+
+    logs: list[str] = []
+    summary = run_live_pipeline(
+        object(),
+        cache,
+        "E2026",
+        progress=logs.append,
+        game_stats_fetcher=_PartialFetcher(),
+    )
+
+    assert summary.newly_loaded == (1, 2)
+    assert summary.person_game_links == 24
+    assert summary.person_game_link_skipped_games == (2,)
+    assert "person_game_links=24" in summary.as_log_line()
+    assert "person_game_link_skipped=2" in summary.as_log_line()

@@ -93,3 +93,90 @@ def test_a_cache_miss_uses_the_existing_fetcher_then_parses_the_cached_body(tmp_
     assert fetcher.calls == [("E2025", 402)]
     assert payload == {"source": "cached-before-parse"}
     assert fetched is True
+
+
+def test_resolve_target_seasons_defaults_to_historical_pair_and_accepts_e2026() -> None:
+    """Break caught: --season E2026 is rejected or the default historical pair changes."""
+    import pytest
+
+    assert MODULE.resolve_target_seasons(None) == ("E2024", "E2025")
+    assert MODULE.resolve_target_seasons([]) == ("E2024", "E2025")
+    assert MODULE.resolve_target_seasons(["E2026"]) == ("E2026",)
+    assert MODULE.resolve_target_seasons(["E2026", "E2024", "E2026"]) == ("E2026", "E2024")
+
+    with pytest.raises(ValueError, match="valid season code"):
+        MODULE.resolve_target_seasons(["BAD"])
+
+
+def test_observed_played_counts_allow_in_progress_e2026_while_guarding_completed_seasons() -> None:
+    """Break caught: backfill fails on EXPECTED_PLAYED_GAMES for an in-progress season."""
+    import pytest
+
+    # In-progress E2026 is not in EXPECTED_PLAYED_GAMES and passes with any count.
+    MODULE.validate_observed_played_counts({"E2026": 70})
+    MODULE.validate_observed_played_counts({"E2026": 0})
+    MODULE.validate_observed_played_counts({"E2024": 330, "E2026": 70})
+
+    # Completed seasons in EXPECTED_PLAYED_GAMES still enforce their exact count.
+    with pytest.raises(RuntimeError, match="Expected loaded played games"):
+        MODULE.validate_observed_played_counts({"E2024": 329})
+    with pytest.raises(RuntimeError, match="Expected loaded played games"):
+        MODULE.validate_observed_played_counts({"E2025": 401, "E2026": 70})
+
+
+def test_select_target_gamecodes_skips_linked_games_when_only_missing() -> None:
+    """Break caught: --only-missing re-fetches already linked games or drops unlinked ones."""
+    assert MODULE.select_target_gamecodes([1, 2, 3, 4], {1, 3}, only_missing=True) == [2, 4]
+    assert MODULE.select_target_gamecodes([1, 2, 3, 4], {1, 3}, only_missing=False) == [1, 2, 3, 4]
+
+
+def test_preflight_cli_supports_e2026_and_only_missing(monkeypatch, capsys) -> None:
+    """Break caught: CLI rejects --season E2026 or fails preflight on EXPECTED_PLAYED_GAMES."""
+    from contextlib import contextmanager
+
+    class _DummyCursor:
+        def __init__(self) -> None:
+            self._rows: list[tuple[Any, ...]] = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            return None
+
+        def execute(self, sql: str, params: tuple[Any, ...] = ()) -> None:
+            if "pg_database_size" in sql:
+                self._rows = [(100_000_000,)]
+            elif "FROM raw_game" in sql:
+                self._rows = [(1,), (2,), (3,)]
+            elif "FROM person_game_link" in sql:
+                self._rows = [(1,)]
+
+        def fetchone(self):
+            return self._rows[0]
+
+        def fetchall(self):
+            return self._rows
+
+    class _DummyConn:
+        def cursor(self):
+            return _DummyCursor()
+
+    @contextmanager
+    def _fake_connect(*args, **kwargs):
+        yield _DummyConn()
+
+    class _DummyDB:
+        def url(self) -> str:
+            return "postgresql://unused"
+
+    monkeypatch.setattr(MODULE, "_settings", lambda: (_DummyDB(), object()))
+    monkeypatch.setattr(MODULE.psycopg, "connect", _fake_connect)
+
+    exit_code = MODULE.main(["--season", "E2026", "--only-missing"])
+
+    assert exit_code == 0
+    stdout = capsys.readouterr().out
+    assert "seasons=['E2026']" in stdout
+    assert "played_games=3 ({'E2026': 3})" in stdout
+    assert "target_games=2 ({'E2026': 2})" in stdout

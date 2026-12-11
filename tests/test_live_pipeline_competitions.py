@@ -173,6 +173,7 @@ def test_run_live_pipeline_orchestration_for_competitions(
 
     recorded_progress: list[tuple[str, str, int]] = []
     recorded_sources: list[tuple[str, tuple[int, ...]]] = []
+    linked_games: list[tuple[str, tuple[int, ...]]] = []
     raw_games_loaded: list[str] = []
     derived_games_derived: list[str] = []
     gated_games: list[str] = []
@@ -210,6 +211,14 @@ def test_run_live_pipeline_orchestration_for_competitions(
         "record_cached_game_sources",
         lambda conn, c, season, codes: recorded_sources.append((season, tuple(codes))),
     )
+    monkeypatch.setattr(
+        live_module,
+        "link_new_person_games",
+        lambda conn, c, season, codes, **kwargs: (
+            linked_games.append((season, tuple(codes)))
+            or live_module.PersonGameLinkRunResult(links_loaded=24, linked_games=tuple(codes))
+        ),
+    )
 
     summary = run_live_pipeline(connection, cache, season_code, progress=lambda line: None)
 
@@ -218,9 +227,12 @@ def test_run_live_pipeline_orchestration_for_competitions(
     assert summary.played == 1
     assert summary.already_loaded == 0
     assert summary.newly_loaded == (1,)
+    assert summary.person_game_links == 24
+    assert summary.person_game_link_skipped_games == ()
 
     assert recorded_progress == [(season_code, competition_code, 1)]
     assert raw_games_loaded == [season_code]
     assert derived_games_derived == [season_code]
     assert gated_games == [season_code]
     assert recorded_sources == [(season_code, (1,))]
+    assert linked_games == [(season_code, (1,))]
