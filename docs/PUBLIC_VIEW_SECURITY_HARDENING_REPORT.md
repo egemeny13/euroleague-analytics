@@ -2,7 +2,7 @@
 
 **Completed:** 2026-08-24 Europe/Istanbul
 
-**Production project:** `pctiewdpstnwcutrvegu`
+**Production project:** `<supabase-project-ref>`
 
 **Migration:** `20260823212718 / 0011_public_view_security`
 

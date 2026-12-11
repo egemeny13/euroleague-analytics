@@ -224,7 +224,7 @@
     },
     {
       "description": "Retrieve team efficiency ratings and Four Factors for a season.",
-      "user_prompt": "What were Real Madrid's offensive rating, defensive rating, and Four Factors in the 2023-24 EuroLeague season (E2024)?",
+      "user_prompt": "What were Real Madrid's offensive rating, defensive rating, and Four Factors in the 2024-25 EuroLeague season (E2024)?",
       "file_attachment_urls": null,
       "tools_triggered": "el_get_team_stats",
       "expected_output": "Returns Real Madrid's pace, offensive rating, defensive rating, and Four Factors per 100 possessions for season E2024.",
@@ -232,7 +232,7 @@
     },
     {
       "description": "Analyze 5-man lineup performance and net rating for a team.",
-      "user_prompt": "Show me Panathinaikos's most effective 5-man lineups in the 2023-24 season with at least 50 possessions.",
+      "user_prompt": "Show me Panathinaikos's most effective 5-man lineups in the 2024-25 season (E2024) with at least 50 possessions.",
       "file_attachment_urls": null,
       "tools_triggered": "el_get_lineup_stats",
       "expected_output": "Returns Panathinaikos's five-man lineups ranked by net rating per 100 possessions meeting the minimum possession threshold.",

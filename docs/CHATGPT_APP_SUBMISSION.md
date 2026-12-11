@@ -9,7 +9,7 @@
 
 European Basketball Analytics is the ChatGPT distribution name for the existing EuroLeague Analytics MCP server, which exposes 17 tools over Streamable HTTP. The submission manifest (`docs/chatgpt-app/chatgpt-app-submission.json`) and associated brand assets are used for the OpenAI ChatGPT App Directory listing.
 
-All 14 exposed MCP tools are strictly read-only, closed-world, and non-destructive. Authentication is handled via Auth0 OAuth 2.0 PKCE through a stateless registration proxy (`Decision 51`), preserving Auth0's application caps without exposing dynamic registration upstream.
+All 17 exposed MCP tools are strictly read-only, closed-world, and non-destructive. Authentication is handled via Auth0 OAuth 2.0 PKCE through a stateless registration proxy (`Decision 51`), preserving Auth0's application caps without exposing dynamic registration upstream.
 
 ---
 
@@ -59,14 +59,17 @@ Every tool exposed by the MCP server declares complete annotations and conforms 
 | `el_get_boxscore` | `true` | `false` | `false` | Player & team box scores, minutes reconstructions |
 | `el_get_fouls` | `true` | `false` | `false` | Fouls committed and drawn, split by recorded type |
 | `el_get_game` | `true` | `false` | `false` | Single-game Four Factors, exact possessions, ratings |
+| `el_get_game_log` | `true` | `false` | `false` | Bounded player or team official game logs with recency, venue, and opponent filters |
 | `el_get_lineup_stats` | `true` | `false` | `false` | 5-man lineup possession counts and net ratings |
 | `el_get_play_by_play` | `true` | `false` | `false` | Source-ordered play-by-play events with on-court lineups |
 | `el_get_player_on_off` | `true` | `false` | `false` | Team offensive/defensive ratings with player on vs off |
 | `el_get_player_stats` | `true` | `false` | `false` | Season-level player totals, per-game stats, minutes |
 | `el_get_possessions` | `true` | `false` | `false` | Reconstructed possession logs and clutch summaries |
-| `el_get_shot_data` | `true` | `false` | `false` | Shot attempts with normalized half-court coordinates |
 | `el_get_referee_stats` | `true` | `false` | `false` | Descriptive referee season aggregates |
 | `el_get_roster` | `true` | `false` | `false` | Team rosters and available player biography fields |
+| `el_get_shot_data` | `true` | `false` | `false` | Shot attempts with normalized half-court coordinates |
+| `el_get_shot_profile` | `true` | `false` | `false` | Zone shot aggregates and matched league rates without raw coordinates |
+| `el_get_standings` | `true` | `false` | `false` | Official-score standings with home/away splits, differential, and last five |
 | `el_get_team_stats` | `true` | `false` | `false` | Team season ratings, Four Factors, pace, clutch splits |
 
 ---
@@ -88,7 +91,7 @@ The submission includes 5 positive test cases and 3 negative test cases:
 3. **Unrelated Code / Finance:** Stock price analysis and generic programming requests are rejected.
 
 ### Conversation Starter Prompts
-1. `Which five-man lineup had the best net rating in the 2023-24 EuroLeague season with at least 100 possessions?`
+1. `Which five-man lineup had the best net rating in the 2024-25 EuroLeague season with at least 100 possessions?`
 2. `What were Real Madrid's offensive rating, defensive rating, and Four Factors in season E2024?`
 3. `Show Mike James's on/off impact on team ratings for Monaco in season E2024.`
 
@@ -98,7 +101,7 @@ The submission includes 5 positive test cases and 3 negative test cases:
 
 ### 5.1 OAuth Dynamic Registration Proxy (`Decision 51`)
 * **Problem:** ChatGPT does not accept a static Client ID in its submission form and requires Dynamic Client Registration (RFC 7591). However, enabling open DCR on Auth0 exposes the tenant to open registration and risks hitting the 10-application cap.
-* **Solution:** `src/euroleague/mcp/oauth_proxy.py` implements a lightweight, stateless proxy. The MCP server advertises itself as the authorization server (`/.well-known/oauth-protected-resource/mcp`) and returns the shared first-party Native client ID (`xc7tUVTYYK77nIG2Dp5brRU976MwiSlI`) to `/oauth/register` requests.
+* **Solution:** `src/euroleague/mcp/oauth_proxy.py` implements a lightweight, stateless proxy. The MCP server advertises itself as the authorization server (`/.well-known/oauth-protected-resource/mcp`) and returns the shared first-party Native client ID (`<client-id>`) to `/oauth/register` requests.
 * **Audience Injection:** `/oauth/authorize` and `/oauth/token` forward requests upstream to Auth0 while ensuring `audience=https://euroleague-analytics-mcp.fly.dev/mcp` is present, guaranteeing Auth0 issues verified JWTs instead of opaque tokens.
 
 ### 5.2 Domain Verification Challenge
@@ -107,9 +110,8 @@ The submission includes 5 positive test cases and 3 negative test cases:
 * When set, `src/euroleague/mcp/openai_submission.py` mounts the challenge route and serves the token with HTTP 200 plain text. When unset or whitespace, the route does not exist (404).
 
 ### 5.3 Reviewer Onboarding
-* Dedicated reviewer test account provisioned on the verified custom domain `auth.egemenyucelen.me`.
-* Direct password login with `email_verified: true` and no MFA/SMS barriers.
-* Immediate read-only access to all warehouse endpoints.
+* Reviewer test credentials are supplied privately through the directory submission portal during review rather than documented in this public repository.
+* Reviewer access is restricted to the same read-only warehouse endpoints as standard authenticated users.
 
 ---
 

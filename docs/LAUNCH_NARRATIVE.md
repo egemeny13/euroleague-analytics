@@ -5,11 +5,10 @@ It is a content source of truth, not finished channel copy and not deployment
 approval.
 
 The website, final copy, current schedule and verified claims live in this
-repository. Video source, renders, micro-clips and social cards live in the
-separate
-[`euroleague-analytics-launch`](https://github.com/egemeny13/euroleague-analytics-launch)
-repository. Its creative brief cannot override this repository's product
-evidence or Decision 45's launch date; see Decision 47.
+repository. Video source, renders, micro-clips and social cards live in a
+separate private launch-media repository. Its creative brief cannot override
+this repository's product evidence or Decision 45's launch date; see
+Decision 47.
 
 ## Audience, in order
 

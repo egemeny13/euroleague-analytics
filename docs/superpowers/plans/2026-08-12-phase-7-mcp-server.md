@@ -1111,7 +1111,7 @@ drop view if exists v_game;
 
 - [ ] **Step 3: Apply the migration through the Supabase MCP**
 
-Apply `0004_query_views.up.sql` with `mcp__supabase__apply_migration`, name `0004_query_views`, project `pctiewdpstnwcutrvegu`.
+Apply `0004_query_views.up.sql` with `mcp__supabase__apply_migration`, name `0004_query_views`, project `<supabase-project-ref>`.
 
 This is a views-only migration on a database that already holds data, so the Phase 2 rollback gate does not apply and must not be claimed: that gate could only be run once, against an empty database, and it expired. What replaces it here is that dropping a view destroys nothing — the down migration is safe to run at any time because no view owns a row.
 

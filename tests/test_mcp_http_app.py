@@ -9,10 +9,15 @@ misconfigured. This was found by a smoke test, not by reading the code.
 
 from __future__ import annotations
 
+import json
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from mcp.server.auth.middleware.auth_context import auth_context_var
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
 from starlette.testclient import TestClient
 
 import euroleague.mcp.http_app as http_app
@@ -25,6 +30,7 @@ from euroleague.mcp.http_app import (
     run_with_row_budget,
 )
 from euroleague.mcp.ratelimit import RequestCap
+from euroleague.mcp.row_budget import DailyRowBudget, InMemoryUsageStore
 
 HOST = "testserver"
 
@@ -93,6 +99,191 @@ def test_an_unidentified_caller_falls_back_to_one_shared_bucket() -> None:
     """Outside a request there is no token, and an unknown caller must not get its own
     allowance - that would let the cap be sidestepped by not authenticating."""
     assert caller_subject() == ANONYMOUS_SUBJECT
+
+
+def test_caller_subject_prefers_token_subject_over_shared_client_id() -> None:
+    """Two users sharing a public PKCE client_id must resolve to distinct subjects."""
+    alice_token = AccessToken(
+        token="tok-alice",
+        client_id="shared-pkce-client",
+        scopes=["read:warehouse"],
+        subject="auth0|alice",
+        claims={"azp": "shared-pkce-client", "sub": "auth0|alice"},
+    )
+    bob_token = AccessToken(
+        token="tok-bob",
+        client_id="shared-pkce-client",
+        scopes=["read:warehouse"],
+        subject="auth0|bob",
+        claims={"azp": "shared-pkce-client", "sub": "auth0|bob"},
+    )
+    m2m_token = AccessToken(
+        token="tok-m2m",
+        client_id="m2m-client",
+        scopes=["read:warehouse"],
+        subject=None,
+    )
+    empty_token = AccessToken(
+        token="tok-empty",
+        client_id="",
+        scopes=[],
+        subject=None,
+    )
+
+    reset = auth_context_var.set(AuthenticatedUser(alice_token))
+    try:
+        assert caller_subject() == "auth0|alice"
+    finally:
+        auth_context_var.reset(reset)
+
+    reset = auth_context_var.set(AuthenticatedUser(bob_token))
+    try:
+        assert caller_subject() == "auth0|bob"
+    finally:
+        auth_context_var.reset(reset)
+
+    reset = auth_context_var.set(AuthenticatedUser(m2m_token))
+    try:
+        assert caller_subject() == "m2m-client"
+    finally:
+        auth_context_var.reset(reset)
+
+    reset = auth_context_var.set(AuthenticatedUser(empty_token))
+    try:
+        assert caller_subject() == ANONYMOUS_SUBJECT
+    finally:
+        auth_context_var.reset(reset)
+
+
+def _extract_mcp_payload(response: Any) -> dict[str, Any]:
+    """Decode a Streamable HTTP response whether JSON or SSE framed."""
+    content_type = response.headers.get("content-type", "")
+    if "application/json" in content_type:
+        return response.json()
+    for line in response.text.splitlines():
+        if line.startswith("data: "):
+            return json.loads(line.removeprefix("data: "))
+    raise AssertionError(f"Could not parse MCP response: {response.text!r}")
+
+
+def test_users_sharing_a_client_id_get_independent_rate_limits_and_row_budgets() -> None:
+    """Regression: shared client_id/azp must not collapse distinct users into one bucket."""
+    shared_client_id = "shared-pkce-client"
+    tokens = {
+        "alice-jwt": AccessToken(
+            token="alice-jwt",
+            client_id=shared_client_id,
+            scopes=["read:warehouse"],
+            subject="auth0|alice",
+            claims={"azp": shared_client_id, "sub": "auth0|alice"},
+        ),
+        "bob-jwt": AccessToken(
+            token="bob-jwt",
+            client_id=shared_client_id,
+            scopes=["read:warehouse"],
+            subject="auth0|bob",
+            claims={"azp": shared_client_id, "sub": "auth0|bob"},
+        ),
+    }
+
+    class _StubVerifier:
+        async def verify_token(self, token: str) -> AccessToken | None:
+            return tokens.get(token)
+
+    def _ok_runner(query: Any, arguments: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "seasons": [],
+            "data_coverage": {},
+            "row_count": 2,
+            "total_available": 2,
+            "next_offset": None,
+            "truncated": False,
+        }
+
+    _, auth_settings = auth_from_env(dict(AUTH_ENVIRONMENT))
+    store = InMemoryUsageStore()
+    budget = DailyRowBudget(
+        store,
+        daily_limit=3,
+        maximum_response_rows=2,
+        now=lambda: datetime(2026, 12, 11, tzinfo=UTC),
+    )
+    now_seconds = [100.0]
+    cap = RequestCap(limit=1, window_seconds=60.0, clock=lambda: now_seconds[0])
+    app = build_app(
+        _ok_runner,
+        verifier=_StubVerifier(),
+        auth_settings=auth_settings,
+        allowed_hosts=[HOST],
+        cap=cap,
+        row_budget=budget,
+    )
+
+    def _call_describe(client: TestClient, bearer: str) -> dict[str, Any]:
+        headers = {
+            "Authorization": f"Bearer {bearer}",
+            "Accept": "application/json, text/event-stream",
+        }
+        init = client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "test", "version": "1.0"},
+                },
+            },
+            headers=headers,
+        )
+        assert init.status_code == 200
+        session_id = init.headers.get("mcp-session-id")
+        call_headers = dict(headers)
+        if session_id:
+            call_headers["mcp-session-id"] = session_id
+        call = client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": {"name": "el_describe_warehouse", "arguments": {}},
+            },
+            headers=call_headers,
+        )
+        assert call.status_code == 200
+        return _extract_mcp_payload(call)["result"]
+
+    with TestClient(app) as client:
+        alice_first = _call_describe(client, "alice-jwt")
+        assert alice_first["isError"] is False
+        assert alice_first["structuredContent"]["row_budget"]["remaining_rows"] == 1
+
+        # Alice is now at her 1-call rate limit; a second call from Alice is refused.
+        alice_rate_limited = _call_describe(client, "alice-jwt")
+        assert alice_rate_limited["isError"] is True
+        assert "wait" in alice_rate_limited["content"][0]["text"].lower()
+
+        # Bob shares the same client_id/azp but has a different sub, so he has his
+        # own fresh rate-limit window AND his own full daily row budget.
+        bob_first = _call_describe(client, "bob-jwt")
+        assert bob_first["isError"] is False
+        assert bob_first["structuredContent"]["row_budget"]["remaining_rows"] == 1
+
+        # Advance past the rate-limit window: Alice now hits her daily row budget
+        # (2 used + 2 max reservation > 3 daily_limit), proving her row budget is
+        # exhausted independently while Bob's earlier call succeeded.
+        now_seconds[0] = 200.0
+        alice_budget_exhausted = _call_describe(client, "alice-jwt")
+        assert alice_budget_exhausted["isError"] is True
+        assert "daily" in alice_budget_exhausted["content"][0]["text"].lower()
+
+    usage_date = datetime(2026, 12, 11, tzinfo=UTC).date()
+    assert store._usage[("auth0|alice", usage_date)] == 2
+    assert store._usage[("auth0|bob", usage_date)] == 2
+    assert (shared_client_id, usage_date) not in store._usage
 
 
 def test_a_logged_tool_call_records_no_arguments_and_no_payload() -> None:

@@ -25,7 +25,7 @@ reference from being pasted back in.
 
 The repository is public — `gh repo view` reports `"visibility": "PUBLIC"`, and
 `.env.example:2` tells the reader so itself. The file names the real project
-reference `pctiewdpstnwcutrvegu` in three places:
+reference `<supabase-project-ref>` in three places:
 
 - `.env.example:12` — as a direct hostname, `db.<ref>.supabase.co:5432`
 - `.env.example:26` — as a database username inside the example connection
@@ -44,7 +44,7 @@ audit findings goals 012-017 did not pick up.
 
 **The proposed assertion was checked for false positives, 2026-08-27:**
 `re.findall(r"\b[a-z]{20}\b", Path(".env.example").read_text())` returns exactly
-`['pctiewdpstnwcutrvegu', 'pctiewdpstnwcutrvegu', 'pctiewdpstnwcutrvegu']` and
+`['<supabase-project-ref>', '<supabase-project-ref>', '<supabase-project-ref>']` and
 nothing else, so the assertion has no false positives against the current file.
 
 `tests/test_ci_configuration.py` is the natural home — it already holds

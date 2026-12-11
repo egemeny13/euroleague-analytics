@@ -5,19 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EuroLeague Analytics — European basketball for your AI assistant</title>
 <meta name="description" content="Connect EuroLeague play-by-play data to Claude, ChatGPT or Gemini and ask in your own words. Exact possessions, five-man lineups and shot locations, reconstructed from the play-by-play.">
+<link rel="canonical" href="https://euroleague.egemenyucelen.me/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EuroLeague Analytics">
+<meta property="og:title" content="EuroLeague Analytics — European basketball for your AI assistant">
+<meta property="og:description" content="Connect EuroLeague play-by-play data to Claude, ChatGPT or Gemini and ask in your own words. Exact possessions, five-man lineups and shot locations, reconstructed from the play-by-play.">
+<meta property="og:url" content="https://euroleague.egemenyucelen.me/">
+<meta property="og:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EuroLeague Analytics — European basketball for your AI assistant">
+<meta name="twitter:description" content="Connect EuroLeague play-by-play data to Claude, ChatGPT or Gemini and ask in your own words. Exact possessions, five-man lineups and shot locations, reconstructed from the play-by-play.">
+<meta name="twitter:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="https://euroleague.egemenyucelen.me/">
 <link rel="alternate" hreflang="tr" href="https://euroleague.egemenyucelen.me/tr/">
 <link rel="alternate" hreflang="x-default" href="https://euroleague.egemenyucelen.me/">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
-<!-- A browser whose first language is Turkish is sent to the Turkish page
-     (Decision 53). Two things stop it: ?lang=en on the address, which is what
-     the Turkish page's "English" link carries, and the choice that link
-     recorded on an earlier visit. Only the first preferred language counts,
-     so a reader who merely lists Turkish third stays here. Without storage
-     or without script the English page simply shows, which is the safe
-     default. -->
 <script>
 (function () {
   try {
@@ -40,7 +44,7 @@
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="topbar">
-  <a class="wordmark" href="index.html">
+  <a class="wordmark" href="./">
     <span class="wordmark-mark" aria-hidden="true"></span>
     EuroLeague Analytics
   </a>
@@ -72,14 +76,6 @@
       </div>
 
       <div class="hero-demo" id="hero-demo" data-demo-host>
-        <!-- A recording of the real thing: Claude, this server connected, one
-             question asked and answered. Decision 60. Loading, playing, the
-             one-at-a-time rule and the progress bar are demo-video.js's, the
-             same as every other recording on the page. If the file is missing
-             or cannot play, the host never gets .has-video and the drawn window
-             below carries on exactly as before - the recording is an upgrade,
-             never a dependency. Under prefers-reduced-motion the drawn window
-             shows its finished state and nothing loads. -->
         <video class="hero-video demo-video" id="hero-video" muted loop playsinline
                preload="auto" poster="hero-demo.jpg"
                aria-label="Claude, with EuroLeague Analytics connected, answering which five wins games for Fenerbahce">
@@ -95,22 +91,10 @@
             <span class="window-state"><i class="live-dot" aria-hidden="true"></i>EuroLeague Analytics connected</span>
           </div>
 
-          <!-- Nothing in here is ever added or removed while the page is open.
-               The three exchanges share one grid cell and the questions and
-               answers hold their space from the first paint, so the window is a
-               fixed object and the page underneath it never moves.
-
-               Each assistant gets its own question. Seeing the same sentence
-               three times reads as a loop; three different ones read as a tool
-               that answers whatever you bring it. -->
           <div class="window-body" id="thread">
 
             <div class="exchange" data-question="Which five wins games for Fenerbahce?">
               <div class="from-you">
-                <!-- The hidden copy reserves the bubble's final size, so the
-                     question types inside a bubble that never resizes. It also
-                     holds the sentence: the script reads the question from the
-                     markup rather than carrying copy of its own. -->
                 <p class="bubble-user">
                   <span class="ask-ghost" aria-hidden="true">Which five wins games for Fenerbahce?</span>
                   <span class="ask-typed"></span>
@@ -182,19 +166,8 @@
     </div>
   </section>
 
-  <!-- The launch film, 49 seconds, placed between the hero and the first
-       claim at the owner's request (2026-09-06). It plays under the same rule
-       as every recording: nothing loads until it is near, nothing plays off
-       screen, one thing at a time, a click pauses, the line scrubs. It starts
-       muted because a browser allows nothing else without a gesture; the
-       button under it turns the sound on. -->
   <section class="film" id="film">
     <div class="film-inner" data-demo-host>
-      <!-- The wrapper is the 36 px shape; the host is the column, so the
-           progress line and the hint land under the shape rather than inside
-           it. The film is the launch cut without its closing joke (the site
-           version ends on the address card at 38.5 s; the full 49 s cut stays
-           with the launch material). -->
       <div class="film-stage" data-grow-in data-cursor>
         <video class="demo-video" id="launch-film" muted loop playsinline preload="none"
                poster="launch-film.jpg" data-sound
@@ -225,9 +198,6 @@
           <span class="tally-label">shots placed</span>
         </p>
 
-        <!-- The caption lives with the copy, not under the figure. Beneath the
-             court it sat in a column of its own with dead space either side;
-             here it closes the paragraph it belongs to. -->
         <p class="figure-note" id="shots-caption">
           Every field goal attempt, placed at the coordinate the league
           recorded. Free throws have none, so they are absent.
@@ -237,31 +207,7 @@
 
       <div class="claim-figure">
         <div class="courtwrap">
-        <!-- Drawn to FIBA dimensions in centimetres, the same units the source
-             coordinates arrive in, so a shot lands where the league recorded it
-             rather than where a hand-tuned transform puts it. -->
         <svg class="halfcourt" id="halfcourt" viewBox="-820 20 1640 1180" aria-labelledby="shots-caption">
-          <!-- THE ORIGIN IS THE RING, NOT THE BASELINE.
-
-               This court was drawn 157.5 cm out of place until 2026-09-04. The
-               assumption was that the league's y counts from the baseline. It
-               counts from the ring, and the data says so without being asked:
-               every row carries the league's own two-or-three flag, which owes
-               nothing to any geometry we choose, so the two can be compared.
-
-               Measured over both loaded seasons, 93,269 shots with coordinates:
-
-                 y from the baseline   26,403 disagreements   28.3 %
-                 y from the ring          345 disagreements    0.37 %
-
-               And the reading that settles it: on the ring origin, ZERO shots
-               in either season fall behind the baseline. On the old one, 2,214
-               did - which is what put dots outside the court and made the
-               drawing look wrong. They were never outside it.
-
-               Everything below is therefore measured from the ring at (0, 0):
-               the baseline is 157.5 behind it, the arc is 675 around it, and a
-               shot is placed with no arithmetic of ours at all. -->
           <g transform="translate(0, 1000) scale(1, -1)">
           <g fill="none" stroke="var(--hairline)" stroke-width="7">
             <path d="M-750 -157.5 H750"/>
@@ -278,44 +224,12 @@
           </g>
         </svg>
 
-        <!-- Opens once, over the shot it describes, five seconds after the
-             chart finishes filling. Its position is computed from that shot's
-             own coordinates, so it cannot drift away from the dot it points
-             at. Every fact in it was read out of the play-by-play. -->
-        <!-- The overlay is inset by the card's padding, so the card's
-             percentage position is a percentage of the court and not of the
-             frame around it - the same arrangement as .floor-players. -->
         <div class="court-overlay">
         <div class="callout" id="winner-card" hidden>
           <span class="callout-leader" aria-hidden="true"></span>
           <div class="callout-body">
             <span class="callout-flag">Game winner</span>
             <span class="callout-who">Sergio Llull</span>
-            <!-- The figure is 4.9 m, and printing it is a decision with a
-                 measurement behind it. See Decisions 57 and 58.
-
-                 The page used to show a different game - the 2022 semi-final,
-                 and Micic's buzzer-beater - and carried no distance at all,
-                 because the owner did not believe the 9.4 m the coordinates gave
-                 for it. He was right, and the reason turned out to be the game
-                 rather than the coordinate system. E2021 game 328 is one of the
-                 badly recorded ones: its non-corner three-point attempts sit
-                 93 cm further from the ring than its own season's, seventh worst
-                 of 299 games, while its corner attempts - which the sideline
-                 pins in place - are exactly normal.
-
-                 THIS game is clean, and that is checked rather than assumed:
-                 scripts/build_site_shot_chart.py refuses to build a game whose
-                 non-corner threes sit more than 40 cm outside its season's
-                 median. E2022 game 330 comes in at -3 cm.
-
-                 So the frame is measured (Decision 57), the game is measured
-                 against its season (Decision 58), and the shot itself is
-                 (-238, 432) - 4.93 m, printed to the nearest tenth because the
-                 source records on a 6.4 cm lattice and a centimetre would be
-                 quoting the lattice rather than the shot. What remains
-                 unvalidated is whoever recorded this one attempt aiming true,
-                 which needs video and is out of scope. -->
             <span class="callout-what">
               A two from 4.9 m with the clock on three seconds, for the
               lead Olympiacos never took back.
@@ -329,11 +243,6 @@
         </div>
         </div>
 
-        <!-- The bar is the anticipation. Without it the chart fills in under
-             three seconds with no warning and the card that follows arrives
-             out of nowhere; with it the visitor can see that something is
-             being built and that it has an end. It reaches full at the moment
-             the card opens, not at the last shot. -->
         <div class="chartbar" id="chart-bar">
           <p class="chartbar-label" id="chart-label">Placing every attempt in the game</p>
           <div class="chartbar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="chart-track">
@@ -341,10 +250,6 @@
           </div>
         </div>
         <p class="demo-hint">Click the court to pause.</p>
-
-        <!-- Short, but neither claim may be dropped: free throws are absent for
-             a reason, and the four dots behind the baseline are real. A caption
-             that omits either is tidier and false. -->
       </div>
     </div>
   </section>
@@ -367,9 +272,6 @@
         </p>
 
         <div class="unit-verdict">
-          <!-- The live figures use the space below the short explanation. They
-               used to add a second row below the court, leaving this column
-               empty while making the whole section taller. -->
           <div class="unit-metric">
             <span class="unit-figure" id="unit-net">—</span>
             <span class="unit-label">net rating</span>
@@ -383,29 +285,8 @@
       </div>
 
       <div class="claim-figure">
-        <!-- Two real units, one substitution apart, on the floor.
-             Design record: docs/superpowers/specs/2026-09-04-launch-website-design.md
-
-             THE TWO KINDS OF THING IN THIS PICTURE, and they must not be
-             confused. Each player's POSITION is the league's own record - the
-             club's E2025 registration, joined to the game player id through
-             person_game_link (Decision 53). Each player's SPOT on the floor is
-             a convention: the ordinary arrangement of two guards, two forwards
-             and a centre. The caption says which is which, because a diagram
-             that looks measured and is not is worse than no diagram.
-
-             The source publishes three positions and nothing finer, so this is
-             not a 1-through-5 reading and must never be drawn as one.
-
-             What the picture is for: Birch is the only centre in the strong
-             five, and Baldwin is a guard. The substitution therefore does not
-             swap like for like - it takes the centre off the floor and leaves
-             the paint empty. That is the shape behind the number. -->
         <div class="floor" id="floor">
           <svg class="floor-court" viewBox="-820 -60 1640 1160" fill="none" aria-hidden="true">
-            <!-- The same FIBA numbers as the shot chart above, mirrored the
-                 same way, so the two sections are one court and not two
-                 drawings that happen to look alike. -->
             <g transform="translate(0, 1000) scale(1, -1)">
               <g stroke="var(--hairline)" stroke-width="7">
                 <path d="M-750 0 H750"/>
@@ -416,8 +297,6 @@
                 <path d="M-660 0 V299 M660 0 V299"/>
                 <path d="M-660 299 A675 675 0 0 0 660 299"/>
               </g>
-              <!-- The paint is its own element so it can be lit when it
-                   empties. Nothing else on this court changes. -->
               <rect class="floor-paint" id="floor-paint"
                     x="-245" y="0" width="490" height="580"
                     stroke="var(--hairline)" stroke-width="7"/>
@@ -434,17 +313,6 @@
     </div>
   </section>
 
-  <!-- ACCESS IS STILL INVITE-ONLY UNTIL R-9. A visitor who follows these steps
-       before the Auth0 Action is switched off is refused at the sign-in screen.
-       This section must not go live before that happens; see section 7 of
-       docs/superpowers/specs/2026-09-04-launch-website-design.md.
-
-       Every claim in here is taken from docs/CLIENT_COMPATIBILITY.md and
-       docs/CHATGPT_APP_SUBMISSION.md and says which of the two kinds of claim
-       it is. "Verified" means somebody connected that client and called a tool.
-       "Expected" means the client's own published specification says this
-       works and nobody here has run it. Those are not the same sentence and
-       the page must not print them as if they were. -->
   <section class="connect" id="connect">
     <div class="connect-inner">
       <h2>Connect it once.</h2>
@@ -459,21 +327,12 @@
         <button class="copy" type="button" id="copy-url" data-copied="Copied" data-select="Press Ctrl+C">Copy</button>
       </div>
 
-      <!-- THE ONE THING PEOPLE TRY FIRST, answered before they try it. Every
-           assistant here adds a connector from its settings and none of them
-           can do it from a chat message - not for a pasted address, not for a
-           link to this page. Saying so up front saves the visitor the attempt.
-           Checked against each vendor's own documentation on 6 September 2026;
-           the sources are in DECISIONS.md, item 62. -->
       <p class="connect-honest">
         You cannot ask the assistant to connect itself — pasting this page or
         the address into a chat does nothing. It takes one visit to settings.
         Pick yours:
       </p>
 
-      <!-- Order: Claude is the shortest path (four clicks, free plan included,
-           verified live), so it is selected first. ChatGPT (paid/review) and
-           Gemini (Spark/CLI) follow. -->
       <div class="clients">
         <div class="client-tabs" role="tablist" aria-label="Choose your assistant">
           <button class="client-tab" type="button" role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true">Claude</button>
@@ -558,33 +417,6 @@
     </div>
   </section>
 
-  <!-- ================= FOR THE READER WHO WANTS THE HARD VERSION =========
-
-       It sits BELOW Connect on purpose. Section 1 of the design record says
-       anything that does not move a visitor toward connecting is pushed past
-       the point where only a curious reader goes, and this is that reader.
-
-       WHAT IS IN THESE THREE WINDOWS IS REAL, and that is the whole point of
-       the section. Every question below was put to the running MCP server over
-       its own stdio transport - the same registry, the same validation, the
-       same response envelope a connected assistant gets - and every figure,
-       every tool name, every argument and every caveat is what came back.
-       Nothing here was composed to look good. If one of these numbers changes
-       when the season reloads, this section is wrong and has to be re-run;
-       scripts/mcp_server.py is how it was produced.
-
-       WHY THE ANSWERS ARE PROSE AND NOT JSON. The owner's point, and he is
-       right: raw tool output is a picture of homework, not of a product. What
-       a visitor is buying is the READING - an assistant that asks the next
-       question, distrusts a number built on 43 possessions, and says what it
-       left out. Each window therefore shows one quiet, human-readable thinking
-       step and the reading. Exact calls stay in source comments for replay;
-       they are evidence for maintainers, not interface for visitors.
-
-       They are HTML rather than screenshots. Same window component as the
-       hero, so it is sharp at any size, selectable, translatable with the rest
-       of the page, and it cannot drift out of date the way a PNG silently
-       does. -->
   <section class="deep" id="deep">
     <div class="deep-inner">
       <div class="deep-head on-court">
@@ -609,10 +441,6 @@
           </p>
         </div>
 
-        <!-- Recorded 2026-09-06 (Decision 61): Claude, this server connected,
-             asked exactly this, Medium effort. The drawn transcript below is the
-             fallback and the reduced-motion version; its replay record stays in
-             the comments. -->
         <figure class="window deep-window" data-demo-host>
           <video class="demo-video" muted playsinline preload="none" poster="hard-1.jpg" aria-hidden="true">
             <source src="hard-1.mp4" type="video/mp4">
@@ -631,8 +459,6 @@
               if I loosen the definition? And tell me whether the number is trustworthy.</p>
             </div>
 
-            <!-- Repro source: el_get_possessions for E2025 Fenerbahce at the
-                 full-season, 300-second/5-point and 120-second/3-point cuts. -->
             <p class="deep-thought">
               <span>EuroLeague Analytics</span> comparing three clutch thresholds
             </p>
@@ -684,8 +510,6 @@
               <p class="bubble-user">Which is Panathinaikos's best five this season?</p>
             </div>
 
-            <!-- Repro source: el_get_lineup_stats for E2025 Panathinaikos at
-                 minimum-possession thresholds 25 and 100. -->
             <p class="deep-thought">
               <span>EuroLeague Analytics</span> checking the sample behind each lineup
             </p>
@@ -735,8 +559,6 @@
               anything you are not telling me?</p>
             </div>
 
-            <!-- Repro source: el_describe_warehouse, then el_get_team_stats
-                 for E2024 and E2025 with the default exclusion policy. -->
             <p class="deep-thought">
               <span>EuroLeague Analytics</span> checking coverage and exclusions
             </p>
@@ -779,16 +601,12 @@
               out of every answer unless you ask for them</dd>
         </div>
         <div>
-          <dt>14</dt>
+          <dt>17</dt>
           <dd>tools, all read-only, all documented in the repository</dd>
         </div>
       </dl>
 
       <p class="how-note">
-        <!-- The one marked phrase on the page. It is the line the whole
-             project rests on: the counting statistics are the league's, and
-             everything derived is ours. A second marker anywhere would make
-             this one a background colour. -->
         Counting statistics are the official box score. Possessions, lineups,
         on/off and every per-100 rate are
         <span class="marker">this project's own reconstruction from the

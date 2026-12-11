@@ -3,10 +3,9 @@
 Consolidated, character-validated social launch copy and media attachment map for X (Twitter) and professional communities (LinkedIn, Reddit).
 
 The final copy and verified claims are maintained in this repository. The
-attached video, micro-clips and social cards are produced and stored in the
-separate
-[`euroleague-analytics-launch`](https://github.com/egemeny13/euroleague-analytics-launch)
-repository; use its `output/` directory rather than a superseded local worktree.
+attached video, micro-clips and social cards are produced and stored in a
+separate private launch-media repository; use its `output/` directory rather
+than a superseded local worktree.
 
 ---
 

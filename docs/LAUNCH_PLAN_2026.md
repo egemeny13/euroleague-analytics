@@ -66,8 +66,7 @@ or write to its production path and can proceed in parallel. The main remaining
 body of work is now the public launch package: a website rebuilt from scratch,
 the final announcement thread, and video pre-production followed by final live
 recordings. The existing repository site and launch copy are drafts. The old
-private Vercel showcase at <https://euroleague-mcp-showcase.vercel.app/> is a
-reference only, not the target implementation.
+private Vercel prototype is a reference only, not the target implementation.
 
 The other remaining items are bounded operational steps: finish and verify the
 archive chain, run the SuperCup rehearsal, open Auth0 quietly, and observe the

@@ -140,29 +140,30 @@ def test_agents_md_is_an_exact_copy_of_claude_md() -> None:
 
 
 def test_launch_asset_repository_ownership_is_documented() -> None:
-    """Media production must not silently drift back into this warehouse repo.
+    """Media production stays separate, and public docs must not link a private 404 repo.
 
-    The launch package was split into its own repository on 2026-09-01, but the
-    owner checklist still pointed agents at the superseded worktree the next
-    day. This check cannot prove the remote repository is available or current.
-    It only makes the ownership boundary discoverable from every local planning
-    document that an agent is expected to follow.
+    The launch package lives in a private repository, so linking its GitHub URL
+    from public documents sends visitors to a 404. This check ensures the
+    private URL is absent from public docs while preserving the ownership
+    boundary in `docs/OWNER_LAUNCH_STEPS.md`.
     """
     documents = {
+        "README.md": Path("README.md").read_text(encoding="utf-8"),
         "DECISIONS.md": Path("DECISIONS.md").read_text(encoding="utf-8"),
         "ROADMAP.md": Path("ROADMAP.md").read_text(encoding="utf-8"),
         "docs/OWNER_LAUNCH_STEPS.md": Path("docs/OWNER_LAUNCH_STEPS.md").read_text(
             encoding="utf-8"
         ),
+        "docs/LAUNCH_NARRATIVE.md": Path("docs/LAUNCH_NARRATIVE.md").read_text(encoding="utf-8"),
         "docs/LAUNCH_THREAD_FINAL.md": Path("docs/LAUNCH_THREAD_FINAL.md").read_text(
             encoding="utf-8"
         ),
     }
 
-    missing = [name for name, text in documents.items() if LAUNCH_REPOSITORY_URL not in text]
-    assert not missing, (
-        "The separate launch repository is absent from these planning documents: "
-        + ", ".join(missing)
+    leaked = [name for name, text in documents.items() if LAUNCH_REPOSITORY_URL in text]
+    assert not leaked, (
+        "The private launch repository URL must not appear in public documents: "
+        + ", ".join(leaked)
     )
 
     owner_steps = documents["docs/OWNER_LAUNCH_STEPS.md"]

@@ -3,10 +3,11 @@
 The identity layer in front of the hosted MCP server. This file exists so that a
 change to Auth0 is never made twice, and never silently undone.
 
-**This repository is public.** Client IDs, the tenant name and the issuer URL are
-published by the server's own discovery endpoint and are recorded here freely.
-**No client secret, signing key, or API token belongs in this file, ever.** Where
-a secret is needed, this file names the place it lives, not the value.
+**This repository is public.** Raw tenant names, edge CNAME targets, client IDs,
+connector IDs, and personal user identifiers are redacted to placeholders in this
+public document. **No client secret, signing key, or API token belongs in this
+file, ever.** Where a secret is needed, this file names the place it lives, not
+the value.
 
 ---
 
@@ -31,8 +32,8 @@ pointing at that metadata. That is the expected, healthy behaviour.
 
 | | |
 |---|---|
-| Tenant | `dev-ew0k6i4pmarjvgkn.us.auth0.com` |
-| Custom Domain | `auth.egemenyucelen.me` (Auth0-managed TLS/SSL active, CNAME to `dev-ew0k6i4pmarjvgkn-cd-fdgixg6xdbavegzd.edge.tenants.us.auth0.com`, DNS only) |
+| Tenant | `<auth0-tenant>.us.auth0.com` |
+| Custom Domain | `auth.egemenyucelen.me` (Auth0-managed TLS/SSL active, CNAME to `<auth0-edge-cname>`, DNS only) |
 | Environment tag | **PRODUCTION** (Switched from DEVELOPMENT on 2026-08-31) |
 | Region | US |
 | Support URL | `https://euroleague.egemenyucelen.me/support.html` |
@@ -48,11 +49,11 @@ Observed in the dashboard on 2026-08-31.
 
 | Application | Type | Client ID | Purpose |
 |---|---|---|---|
-| `EuroLeague MCP (Claude)` | Native (Public PKCE) | `xc7tUVTYYK77nIG2Dp5brRU976MwiSlI` | **The intended connector client.** First-party, so it needs no third-party default permission to reach the API. |
-| `EuroLeague MCP Introspection` | Single Page Application | `2tmLipm21yuK0RYiKz38QY08Zmh1g3Fh` | Token introspection used by the server (obsolete `http://localhost` callback removed) |
-| `Euroleague MCP (Test Application)` | Machine to Machine | `iXZbPjtLr7uTrtHTnTpeDiXpLqVOyWmV` | Test client |
-| `Default App` | Generic | `udfUKO1QvKF9rPREnMyJ4jgRLvHqwb2o` | Auth0's own default, unused |
-| `Claude` ×3 | Generic, **THIRD-PARTY** | `tpc_rJQhwKfWrgorWi1x9VjiTi`, `tpc_eqL3zg7otCDQ2aAotNnmeY`, `tpc_cCKSfZvWC69E8BFydzQVbJ` | Residue of Dynamic Client Registration. One per "Add connector" attempt. To be deleted. |
+| `EuroLeague MCP (Claude)` | Native (Public PKCE) | `<client-id>` | **The intended connector client.** First-party, so it needs no third-party default permission to reach the API. |
+| `EuroLeague MCP Introspection` | Single Page Application | `<client-id>` | Token introspection used by the server (obsolete `http://localhost` callback removed) |
+| `Euroleague MCP (Test Application)` | Machine to Machine | `<client-id>` | Test client |
+| `Default App` | Generic | `<client-id>` | Auth0's own default, unused |
+| `Claude` ×3 | Generic, **THIRD-PARTY** | `<client-id>` (×3) | Residue of Dynamic Client Registration. One per "Add connector" attempt. To be deleted. |
 
 Client secrets live in the Auth0 dashboard and, for the connector, in Claude
 Desktop's local configuration. They are not recorded here and must not be.
@@ -107,7 +108,7 @@ afterwards. An entry with no observation is not finished.
 **Symptom.** Adding the connector failed with:
 
 ```
-invalid_request: Client "tpc_eqL3zg7otCDQ2aAotNnmeY" is not authorized to
+invalid_request: Client "<client-id>" is not authorized to
 access resource server "https://euroleague-analytics-mcp.fly.dev/mcp".
 ```
 
@@ -191,7 +192,7 @@ then recurs, and there is no reliable way to tell a live `tpc_` client from a
 dead one. Eight to ten testers, each re-adding once, exceeds the cap by itself.
 
 **The design now.** Decision 29. One shared first-party application,
-`EuroLeague MCP (Claude)` (`xc7tUVTYYK77nIG2Dp5brRU976MwiSlI`), changed from
+`EuroLeague MCP (Claude)` (`<client-id>`), changed from
 Regular Web Application to **Native** so it is a public client using PKCE with
 no client secret. Testers receive the URL and the client id; the client id is
 not a credential and may be published.
@@ -306,7 +307,7 @@ on 2026-08-30:
 ```
 GET /.well-known/oauth-protected-resource/mcp
 {"resource":"https://euroleague-analytics-mcp.fly.dev/mcp",
- "authorization_servers":["https://dev-ew0k6i4pmarjvgkn.us.auth0.com"], ...}
+ "authorization_servers":["https://<auth0-tenant>.us.auth0.com"], ...}
 ```
 
 They match. The issuer matches after normalising the trailing slash Auth0 adds to
@@ -349,7 +350,7 @@ door.
    allowlist address with `email_verified: true`.
 3. **Custom domain configured and verified.** Added `auth.egemenyucelen.me` in Auth0
    Custom Domains with Auth0-managed SSL. Added the CNAME record in Cloudflare DNS
-   pointing to `dev-ew0k6i4pmarjvgkn-cd-fdgixg6xdbavegzd.edge.tenants.us.auth0.com` with
+   pointing to `<auth0-edge-cname>` with
    Proxy status **DNS Only** (grey cloud). Added `https://auth.egemenyucelen.me/login/callback`
    to Google Cloud Console's authorized redirect URIs. Auth0 domain verification and
    SSL certificate provisioning completed with status Ready / Active.
@@ -424,16 +425,16 @@ untouched.
 
 1. **Proxy registration verified.** The OpenAI developer portal submitted dynamic
    registration against `/oauth/register`, received the shared client ID
-   `xc7tUVTYYK77nIG2Dp5brRU976MwiSlI`, and proceeded to OAuth scan without error.
+   `<client-id>`, and proceeded to OAuth scan without error.
 2. **Callback configured.** Added ChatGPT's callback URL
-   (`https://chatgpt.com/connector/oauth/ntQZZZv9m52j` and `https://chatgpt.com/connector/oauth/*`)
+   (`https://chatgpt.com/connector/oauth/<connector-id>` and `https://chatgpt.com/connector/oauth/*`)
    to `EuroLeague MCP (Claude)`'s Allowed Callback URLs in Auth0.
 3. **Tools scanned.** All 11 warehouse MCP tools were scanned, recognized, and saved.
 4. **Domain challenge verified.** Set `OPENAI_APPS_CHALLENGE_TOKEN` on Fly.io;
    the challenge endpoint `/.well-known/openai-apps-challenge` answered 200 plain text,
    and domain ownership verification passed.
-5. **Reviewer account provisioned.** A dedicated reviewer account was created on
-   the verified domain `auth.egemenyucelen.me` with email verified.
+5. **Reviewer access provisioned.** Reviewer test credentials were supplied
+   privately through the directory submission portal.
 6. **Submission completed.** The app was submitted to the OpenAI Directory review queue.
 7. **Application count unchanged.** No new client application was created in Auth0
    (the 10-app limit remains untouched).
@@ -469,19 +470,19 @@ failed during the OAuth authorization redirect with:
 
 ```text
 unauthorized_client: Callback URL mismatch.
-https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-103809722145154999969-euroleague-analytics-mcp_fly_dev
+https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-<google-user-id>-euroleague-analytics-mcp_fly_dev
 is not in the list of allowed callback URLs
 ```
 
 **Cause.** Similar to ChatGPT's onboarding on 2026-09-02, Gemini Spark
-fetches `xc7tUVTYYK77nIG2Dp5brRU976MwiSlI` through `/oauth/register` but
+fetches `<client-id>` through `/oauth/register` but
 redirects through Google's OAuth callback domain
 (`oauth-redirect.googleusercontent.com`), which was not yet listed in the
 application's Allowed Callback URLs.
 
 **Remedy.** Added the exact Google redirect URI and wildcard pattern:
 ```text
-https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-103809722145154999969-euroleague-analytics-mcp_fly_dev,
+https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-<google-user-id>-euroleague-analytics-mcp_fly_dev,
 https://oauth-redirect.googleusercontent.com/r/*
 ```
 to `EuroLeague MCP (Claude)`'s Allowed Callback URLs in the Auth0 dashboard.

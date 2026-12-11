@@ -78,7 +78,7 @@ must not be restated as “40 concurrent users are supported.”
 The attended Auth0 Device Authorization Flow issued a real access token with:
 
 - audience containing `https://euroleague-analytics-mcp.fly.dev/mcp`;
-- issuer `https://dev-ew0k6i4pmarjvgkn.us.auth0.com/`;
+- issuer `https://<auth0-tenant>.us.auth0.com/`;
 - scopes `openid` and `read:warehouse`.
 
 The deployed audience rule accepted it. This closes the unobserved-token caveat

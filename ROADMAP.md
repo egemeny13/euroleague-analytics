@@ -27,9 +27,8 @@ delete it and, if it changed what the system does, record it in `DECISIONS.md`.
 - **Local warehouse:** E2020–E2025 in schema `warehouse` on the disposable
   database, for local projects (Decisions 84, 85).
 - **Launch:** public on 2026-09-16; website at `euroleague.egemenyucelen.me`
-  (GitHub Pages, `site/`), Turkish page at `/tr/`. Media lives in the
-  [launch repository](https://github.com/egemeny13/euroleague-analytics-launch)
-  (Decision 47).
+  (GitHub Pages, `site/`), Turkish page at `/tr/`. Media assets live in a
+  separate private launch-media repository (Decision 47).
 - **Deploys:** a push to `master` deploys the MCP server (`ci.yml`, behind the
   test job) and republishes the site when `site/**` changes (`pages.yml`).
 

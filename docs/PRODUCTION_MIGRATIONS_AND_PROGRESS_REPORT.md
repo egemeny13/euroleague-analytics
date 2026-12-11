@@ -4,7 +4,7 @@
 
 **Outcome:** PASS for migrations 0008-0010 and truthful E2026 progress activation
 
-**Production project:** `pctiewdpstnwcutrvegu`
+**Production project:** `<supabase-project-ref>`
 
 ## What changed
 

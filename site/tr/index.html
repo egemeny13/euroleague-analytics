@@ -5,27 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği</title>
 <meta name="description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<link rel="canonical" href="https://euroleague.egemenyucelen.me/tr/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EuroLeague Analytics">
+<meta property="og:title" content="EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği">
+<meta property="og:description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<meta property="og:url" content="https://euroleague.egemenyucelen.me/tr/">
+<meta property="og:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği">
+<meta name="twitter:description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<meta name="twitter:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="https://euroleague.egemenyucelen.me/">
 <link rel="alternate" hreflang="tr" href="https://euroleague.egemenyucelen.me/tr/">
 <link rel="alternate" hreflang="x-default" href="https://euroleague.egemenyucelen.me/">
 <link rel="stylesheet" href="../fonts.css">
 <link rel="stylesheet" href="../style.css">
-<!-- The Turkish page. Written, not translated (design record, section 3):
-     the sentence that works in Turkish is often not the English one rendered
-     word for word. Every recording, script, stylesheet and data file is the
-     English page's own, loaded from the parent directory; nothing here is a
-     copy. The English page redirects a Turkish browser here and this page
-     never redirects anywhere, so nobody can be bounced between the two. The
-     "English" link in the footer carries ?lang=en, which records the choice
-     and disarms the redirect. Decision 53. -->
 </head>
-<!-- The data-text-* attributes are the sentences the scripts show: the hint
-     under a recording, the sound button, the play pill, the shot chart's
-     closing label, the lineup swap note and the position words. The scripts
-     read them from here and hold only English fallbacks, so this page is the
-     one place its Turkish lives. tests/test_launch_package.py checks that no
-     key a script reads is missing here. -->
 <body
   data-text-hint="Durdurmak için tıkla, ilerlemek için çizgiyi sürükle."
   data-text-scrub-label="Kayıttaki konum"
@@ -76,10 +73,6 @@
       </div>
 
       <div class="hero-demo" id="hero-demo" data-demo-host>
-        <!-- The same recording as the English page: Claude, this server
-             connected, one question asked in English and answered. The drawn
-             window beneath it is the fallback and asks in Turkish, which is
-             what a Turkish visitor will actually do. -->
         <video class="hero-video demo-video" id="hero-video" muted loop playsinline
                preload="auto" poster="../hero-demo.jpg"
                aria-label="Claude, EuroLeague Analytics bağlıyken Fenerbahçe'de en etkili beşliyi analiz ediyor">
@@ -211,9 +204,6 @@
 
       <div class="claim-figure">
         <div class="courtwrap">
-        <!-- The same court as the English page, to FIBA dimensions in
-             centimetres with the ring at the origin. See the English page for
-             the measurement behind that choice. -->
         <svg class="halfcourt" id="halfcourt" viewBox="-820 20 1640 1180" aria-labelledby="shots-caption">
           <g transform="translate(0, 1000) scale(1, -1)">
           <g fill="none" stroke="var(--hairline)" stroke-width="7">
@@ -237,7 +227,6 @@
           <div class="callout-body">
             <span class="callout-flag">Şampiyonluğu Getiren Basket</span>
             <span class="callout-who">Sergio Llull</span>
-            <!-- 4.9 m is measured, not typed: Decisions 57 and 58. -->
             <span class="callout-what">
               Bitime 3.1 saniye kala 4.9 metreden gelen şampiyonluk basketi. Olympiacos bu isabetin ardından bir daha öne geçemedi.
             </span>
@@ -290,9 +279,6 @@
       </div>
 
       <div class="claim-figure">
-        <!-- Two real units one substitution apart. Positions are the club's
-             registration; spots on the floor are a convention. The English
-             page carries the full record. -->
         <div class="floor" id="floor">
           <svg class="floor-court" viewBox="-820 -60 1640 1160" fill="none" aria-hidden="true">
             <g transform="translate(0, 1000) scale(1, -1)">
@@ -321,10 +307,6 @@
     </div>
   </section>
 
-  <!-- Every claim below follows docs/CLIENT_COMPATIBILITY.md and Decision 62,
-       the same as the English page. Menu names are left as the English
-       interface shows them, because that is what was checked; the Turkish
-       interface of each assistant has not been. -->
   <section class="connect" id="connect">
     <div class="connect-inner">
       <h2>Tek bir adımla bağla.</h2>
@@ -429,10 +411,6 @@
     </div>
   </section>
 
-  <!-- The three sessions are the English page's recordings; Claude answered
-       in English. The drawn transcripts beneath them are those answers
-       rendered in Turkish, with every figure and every caveat exactly as it
-       came back. The replay record for each stays in the English page. -->
   <section class="deep" id="deep">
     <div class="deep-inner">
       <div class="deep-head on-court">
@@ -611,7 +589,7 @@
           <dd>maç katı veri tutarlılığı testlerini geçemediği için karantinaya alındı; sen özellikle istemedikçe genel ortalamaları kirletmez.</dd>
         </div>
         <div>
-          <dt>14</dt>
+          <dt>17</dt>
           <dd>araç, hepsi salt okunur, hepsi depoda açık kaynak kodlarıyla belgelenmiş.</dd>
         </div>
       </dl>
