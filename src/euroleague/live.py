@@ -546,7 +546,9 @@ def link_new_person_games(
                 if not stats_path.is_file():
                     if active_fetcher is None:
                         session = requests.Session()
-                        session.headers.update({"User-Agent": LIVE_GAME_STATS_USER_AGENT})
+                        session.headers.update(
+                            {"User-Agent": LIVE_GAME_STATS_USER_AGENT, "Accept": "application/json"}
+                        )
                         active_fetcher = ArchiveFetcher(
                             transport=session,
                             cache_root=cache.root,
