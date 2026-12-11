@@ -25,9 +25,12 @@ games - which is exactly the split Block B established.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
+
+import requests
 
 from euroleague.archive import assert_complete_played_cache
 from euroleague.cache import ResponseCache
@@ -53,7 +56,7 @@ from euroleague.derived_load import (
     stage_dimension_rows,
     stage_obsolete_dimension_candidates,
 )
-from euroleague.fetch import competition_for_season_code
+from euroleague.fetch import ArchiveFetcher, FetchError, competition_for_season_code
 from euroleague.gate import assert_phase5_reconciles
 from euroleague.load import (
     assert_phase4_safe,
@@ -68,6 +71,12 @@ from euroleague.load import (
     stage_raw_shot_rows,
 )
 from euroleague.parse import parse_cached_game, parse_shots
+from euroleague.person_game_link import (
+    build_person_game_links,
+    game_players_from_boxscore,
+    incomplete_boxscore_players,
+    load_person_game_links,
+)
 from euroleague.roster import load_cached_roster
 from euroleague.source_state import (
     cached_game_source_checksums,
@@ -80,6 +89,16 @@ from euroleague.source_state import (
 # the other two are: discovering it missing halfway through leaves the season
 # part-loaded.
 REQUIRED_ENDPOINTS: tuple[str, ...] = ("Boxscore", "PlaybyPlay", "Points")
+LIVE_GAME_STATS_USER_AGENT = "euroleague-analytics/0.1 (live pipeline; contact via github)"
+
+
+@dataclass(frozen=True)
+class PersonGameLinkRunResult:
+    """Outcome of populating person_game_link for newly loaded live games."""
+
+    links_loaded: int = 0
+    linked_games: tuple[int, ...] = ()
+    skipped_games: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -96,6 +115,8 @@ class LiveRunSummary:
     already_loaded: int
     newly_loaded: tuple[int, ...]
     roster_registrations: int = 0
+    person_game_links: int = 0
+    person_game_link_skipped_games: tuple[int, ...] = ()
 
     def as_log_line(self) -> str:
         """One line stating what happened, including when nothing did.
@@ -105,10 +126,17 @@ class LiveRunSummary:
         played games, and the log has to say so rather than print nothing.
         """
         games = ",".join(str(code) for code in self.newly_loaded) if self.newly_loaded else "-"
+        skipped = (
+            ",".join(str(code) for code in self.person_game_link_skipped_games)
+            if self.person_game_link_skipped_games
+            else "-"
+        )
         return (
             f"season {self.season_code}: scheduled={self.scheduled} played={self.played} "
             f"already_loaded={self.already_loaded} new={len(self.newly_loaded)} games={games} "
-            f"roster_registrations={self.roster_registrations}"
+            f"roster_registrations={self.roster_registrations} "
+            f"person_game_links={self.person_game_links} "
+            f"person_game_link_skipped={skipped}"
         )
 
 
@@ -465,12 +493,131 @@ def assert_live_games_gated(
     return assert_phase5_reconciles(connection, season_code, gamecodes=gamecodes)
 
 
+def _v2_stats_has_players(payload: Any) -> bool:
+    """Return True when a v2 GameStats body carries at least one player entry."""
+    if not isinstance(payload, dict):
+        return False
+    return any(
+        bool((payload.get(side) or {}).get("players"))
+        for side in ("local", "road")
+        if isinstance(payload.get(side), dict)
+    )
+
+
+def link_new_person_games(
+    connection: Any,
+    cache: ResponseCache,
+    season_code: str,
+    gamecodes: Sequence[int],
+    *,
+    fetcher: Any | None = None,
+    progress: Callable[[str], None] = print,
+) -> PersonGameLinkRunResult:
+    """Populate person_game_link for newly loaded games without breaking the live run.
+
+    Reads v2 GameStats from `cache.game_stats_path` when already on disk, or fetches
+    and caches it through `ArchiveFetcher.fetch_game_stats`. If v2 GameStats lags
+    behind v1 or returns no player rows yet, logs and records the skipped gamecode
+    rather than aborting the nightly game load.
+    """
+    codes = tuple(int(code) for code in gamecodes)
+    if not codes:
+        return PersonGameLinkRunResult()
+
+    stats_path_for = getattr(cache, "game_stats_path", None)
+    read_json = getattr(cache, "read_json", None)
+    if not callable(stats_path_for) or not callable(read_json):
+        progress(
+            f"person_game_link: skipped {season_code} games {list(codes)} "
+            "(cache does not expose game_stats_path/read_json)"
+        )
+        return PersonGameLinkRunResult(skipped_games=codes)
+
+    session: requests.Session | None = None
+    active_fetcher = fetcher
+    links_loaded = 0
+    linked_games: list[int] = []
+    skipped_games: list[int] = []
+
+    try:
+        for code in codes:
+            stats_path = stats_path_for(season_code, code)
+            try:
+                if not stats_path.is_file():
+                    if active_fetcher is None:
+                        session = requests.Session()
+                        session.headers.update({"User-Agent": LIVE_GAME_STATS_USER_AGENT})
+                        active_fetcher = ArchiveFetcher(
+                            transport=session,
+                            cache_root=cache.root,
+                        )
+                    active_fetcher.fetch_game_stats(season_code, code)
+                v2_stats = json.loads(stats_path.read_bytes())
+            except (
+                FetchError,
+                requests.RequestException,
+                FileNotFoundError,
+                OSError,
+                json.JSONDecodeError,
+            ) as error:
+                progress(
+                    f"person_game_link: skipped {season_code} game {code} "
+                    f"(v2 GameStats unavailable: {type(error).__name__}: {error})"
+                )
+                skipped_games.append(code)
+                continue
+
+            if not _v2_stats_has_players(v2_stats):
+                progress(
+                    f"person_game_link: skipped {season_code} game {code} "
+                    "(v2 GameStats contains no player rows yet)"
+                )
+                skipped_games.append(code)
+                continue
+
+            boxscore = read_json(season_code, "Boxscore", code)
+            try:
+                result = build_person_game_links(
+                    season_code,
+                    code,
+                    v2_stats,
+                    game_players_from_boxscore(boxscore),
+                    incomplete_game_players=incomplete_boxscore_players(boxscore),
+                )
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                progress(
+                    f"person_game_link: skipped {season_code} game {code} "
+                    f"(malformed v2 GameStats: {type(error).__name__}: {error})"
+                )
+                skipped_games.append(code)
+                continue
+
+            counts = load_person_game_links(connection, [result])
+            links_loaded += counts["person_game_link"]
+            linked_games.append(code)
+            progress(
+                f"person_game_link: {season_code} game {code}: "
+                f"linked={len(result.links)} "
+                f"unpaired_people={len(result.unpaired_source_people)}"
+            )
+    finally:
+        if session is not None:
+            session.close()
+
+    return PersonGameLinkRunResult(
+        links_loaded=links_loaded,
+        linked_games=tuple(linked_games),
+        skipped_games=tuple(skipped_games),
+    )
+
+
 def run_live_pipeline(
     connection: Any,
     cache: ResponseCache,
     season_code: str,
     *,
     progress: Callable[[str], None] = print,
+    game_stats_fetcher: Any | None = None,
 ) -> LiveRunSummary:
     """Load and derive whatever this season has newly played. Idempotent by design.
 
@@ -495,16 +642,15 @@ def run_live_pipeline(
             load_dimensions(connection, build_dimensions(cache, season_code), season_code)
         roster_registrations = load_cached_roster(connection, cache, season_code)
 
-    summary = LiveRunSummary(
-        season_code=season_code,
-        scheduled=len(schedule_games),
-        played=len(played_games(schedule_games)),
-        already_loaded=len(already),
-        newly_loaded=gamecodes,
-        roster_registrations=roster_registrations,
-    )
-
     if not gamecodes:
+        summary = LiveRunSummary(
+            season_code=season_code,
+            scheduled=len(schedule_games),
+            played=len(played_games(schedule_games)),
+            already_loaded=len(already),
+            newly_loaded=gamecodes,
+            roster_registrations=roster_registrations,
+        )
         progress(summary.as_log_line())
         return summary
 
@@ -512,5 +658,23 @@ def run_live_pipeline(
     derive_new_games(connection, cache, season_code, gamecodes)
     assert_live_games_gated(connection, season_code, gamecodes)
     record_cached_game_sources(connection, cache, season_code, gamecodes)
+    link_result = link_new_person_games(
+        connection,
+        cache,
+        season_code,
+        gamecodes,
+        fetcher=game_stats_fetcher,
+        progress=progress,
+    )
+    summary = LiveRunSummary(
+        season_code=season_code,
+        scheduled=len(schedule_games),
+        played=len(played_games(schedule_games)),
+        already_loaded=len(already),
+        newly_loaded=gamecodes,
+        roster_registrations=roster_registrations,
+        person_game_links=link_result.links_loaded,
+        person_game_link_skipped_games=link_result.skipped_games,
+    )
     progress(summary.as_log_line())
     return summary

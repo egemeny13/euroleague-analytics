@@ -42,11 +42,19 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 from starlette.routing import Route
 
+from euroleague.mcp.ratelimit import RateLimitExceeded, RequestCap
+
 # Our own endpoints. They live under /oauth so they cannot collide with /mcp,
 # /healthz, or a future well-known route.
 AUTHORIZE_PATH = "/oauth/authorize"
 TOKEN_PATH = "/oauth/token"
 REGISTER_PATH = "/oauth/register"
+
+# Token-endpoint abuse controls: keep unauthenticated callers from burning the
+# upstream identity provider's rate limit or sending oversized payloads.
+TOKEN_RATE_LIMIT = 30
+TOKEN_RATE_WINDOW_SECONDS = 60.0
+MAX_TOKEN_BODY_BYTES = 16 * 1024
 
 # RFC 8414 says the document lives at /.well-known/oauth-authorization-server,
 # optionally with the issuer's path appended; OpenID clients ask for
@@ -136,11 +144,38 @@ def _service_unavailable(failure: UpstreamUnavailable) -> JSONResponse:
     )
 
 
+def _client_ip(request: Request) -> str:
+    """Identify the caller's IP address for token-endpoint rate limiting."""
+    fly_ip = request.headers.get("fly-client-ip", "").strip()
+    if fly_ip:
+        return fly_ip
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        first = forwarded.split(",", maxsplit=1)[0].strip()
+        if first:
+            return first
+    if request.client is not None and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _payload_too_large(limit: int) -> JSONResponse:
+    return JSONResponse(
+        {
+            "error": "invalid_request",
+            "error_description": f"Token request body exceeds the {limit}-byte limit.",
+        },
+        status_code=413,
+    )
+
+
 def oauth_proxy_routes(
     environment: Mapping[str, str],
     *,
     fetch_metadata: MetadataFetcher | None = None,
     post_token: TokenPoster | None = None,
+    token_cap: RequestCap | None = None,
+    max_token_body_bytes: int = MAX_TOKEN_BODY_BYTES,
 ) -> list[Route]:
     """Return the shim's routes, or none at all while it is not configured.
 
@@ -164,6 +199,11 @@ def oauth_proxy_routes(
     base_url = proxy_base_url(resource_url)
     read_metadata = fetch_metadata or _default_fetch_metadata
     send_token = post_token or _default_post_token
+    rate_cap = (
+        token_cap
+        if token_cap is not None
+        else RequestCap(limit=TOKEN_RATE_LIMIT, window_seconds=TOKEN_RATE_WINDOW_SECONDS)
+    )
 
     # Discovery happens once per process. A login already waits on a browser
     # round trip; it must not also wait on a discovery request every hop.
@@ -240,7 +280,7 @@ def oauth_proxy_routes(
         )
 
     async def authorize(request: Request) -> Response:
-        """Send the browser upstream, with the client id and audience corrected.
+        """Send the browser upstream, requiring PKCE S256 and correcting client id and audience.
 
         Two parameters are ours to set and everything else is passed through:
         `client_id`, because whatever the client believes it registered as, the
@@ -248,19 +288,64 @@ def oauth_proxy_routes(
         provider issues an opaque token, while this server's verifier requires a
         JWT whose `aud` names this API.
         """
+        parameters = dict(request.query_params)
+        code_challenge = parameters.get("code_challenge", "").strip()
+        code_challenge_method = parameters.get("code_challenge_method", "")
+        if not code_challenge or code_challenge_method != "S256":
+            return JSONResponse(
+                {
+                    "error": "invalid_request",
+                    "error_description": "PKCE with code_challenge_method=S256 is required",
+                },
+                status_code=400,
+            )
+
         try:
             provider = await upstream()
         except UpstreamUnavailable as failure:
             return _service_unavailable(failure)
 
-        parameters = dict(request.query_params)
         parameters["client_id"] = shared_client_id
-        parameters.setdefault("audience", resource_url)
+        if not parameters.get("audience", "").strip():
+            parameters["audience"] = resource_url
         destination = f"{provider['authorization_endpoint']}?{urlencode(parameters)}"
         return RedirectResponse(destination, status_code=302)
 
     async def token(request: Request) -> Response:
         """Forward the exchange and return the provider's answer untouched."""
+        try:
+            rate_cap.check(_client_ip(request))
+        except RateLimitExceeded:
+            return JSONResponse(
+                {
+                    "error": "temporarily_unavailable",
+                    "error_description": (
+                        "Too many token requests from this address. "
+                        "Please wait a moment and try again."
+                    ),
+                },
+                status_code=429,
+                headers={"Retry-After": str(int(TOKEN_RATE_WINDOW_SECONDS))},
+            )
+
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                declared_length = int(content_length)
+            except ValueError:
+                declared_length = -1
+            if declared_length > max_token_body_bytes:
+                return _payload_too_large(max_token_body_bytes)
+
+        body_chunks: list[bytes] = []
+        received_bytes = 0
+        async for chunk in request.stream():
+            received_bytes += len(chunk)
+            if received_bytes > max_token_body_bytes:
+                return _payload_too_large(max_token_body_bytes)
+            body_chunks.append(chunk)
+        request._body = b"".join(body_chunks)
+
         try:
             provider = await upstream()
         except UpstreamUnavailable as failure:

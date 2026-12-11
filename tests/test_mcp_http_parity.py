@@ -21,8 +21,8 @@ from euroleague.mcp.http_app import (
 )
 from euroleague.mcp.tools import TOOL_NAMES, build_registry
 
-# Updated 2026-10-08: season meanings and owner-requested summary tools.
-EXPECTED_TOOL_LIST_FINGERPRINT = "c8afa7fa58dae33e631bc29eb8cee8695e593ae813e5b8c1c9713ee02b328a37"
+# Updated 2026-12-11: added CMT2 (Decision 94) to el_get_fouls schema and description.
+EXPECTED_TOOL_LIST_FINGERPRINT = "cb0b32a58bce16c0893e55b316ed71d696bcca69e6c710462faddd11fbf3f0df"
 
 
 def _registry() -> dict:

@@ -40,6 +40,36 @@ def test_migration_0029_adds_the_three_e2026_codes_as_committed_and_keeps_the_re
     assert "CMU_DI" not in down.replace("-- ", "").split("create or replace")[1]
 
 
+def test_migration_0033_adds_cmt2_as_committed_and_down_restores_0029() -> None:
+    """Mechanical: 0033 adds CMT2 to v_foul_event committed/WHERE lists; down removes it.
+
+    Break caught: v_foul_event omits CMT2 (Decision 94), causing el_get_fouls to
+    under-count committed fouls in E2026 games carrying technical foul 2.
+    """
+    from pathlib import Path
+
+    up_sql = Path("migrations/0033_roster_age_and_foul_cmt2.up.sql").read_text(encoding="utf-8")
+    foul_up = " ".join(up_sql.split("create or replace view v_foul_event")[1].split())
+    assert "with (security_invoker = true)" in foul_up
+    assert (
+        "when e.playtype in ( 'CM', 'OF', 'CMU', 'CMT', 'CMD', 'CMTI', 'CMU_DI', 'CMU_FL', "
+        "'CMT1', 'CMT2' ) then 'committed'"
+    ) in foul_up
+    assert (
+        "where e.playtype in ( 'CM', 'OF', 'CMU', 'CMT', 'C', 'B', 'CMD', 'CMTI', 'CMU_DI', "
+        "'CMU_FL', 'CMT1', 'CMT2', 'RV' )"
+    ) in foul_up
+
+    down_sql = Path("migrations/0033_roster_age_and_foul_cmt2.down.sql").read_text(encoding="utf-8")
+    foul_down = " ".join(down_sql.split("create or replace view v_foul_event")[1].split())
+    assert "with (security_invoker = true)" in foul_down
+    assert "'CMT2'" not in foul_down
+    assert (
+        "when e.playtype in ( 'CM', 'OF', 'CMU', 'CMT', 'CMD', 'CMTI', 'CMU_DI', 'CMU_FL', "
+        "'CMT1' ) then 'committed'"
+    ) in foul_down
+
+
 @pytest.mark.warehouse
 @pytest.mark.parametrize("season_code", ["E2024", "E2025", "E2026"])
 def test_every_player_game_foul_count_equals_the_box_score(season_code: str) -> None:

@@ -110,6 +110,7 @@ IMPORT_ROOT_TO_REQUIREMENT: dict[str, tuple[str, str]] = {
     "uvicorn": ("requirements-http.txt", "uvicorn"),
     "httpx2": ("requirements-http.txt", "httpx2"),
     "jwt": ("requirements-http.txt", "pyjwt"),
+    "cryptography": ("requirements-http.txt", "cryptography"),
     "anyio": ("requirements-http.txt", "anyio"),
 }
 

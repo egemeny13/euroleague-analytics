@@ -1705,8 +1705,8 @@ def test_fouls_group_by_player_binds_the_season_and_the_foul_type() -> None:
     assert "group by" in cursor.statements[2]
 
 
-@pytest.mark.parametrize("foul_type", ["CMU_DI", "CMU_FL", "CMT1"])
-def test_fouls_accept_the_three_e2026_foul_codes(foul_type: str) -> None:
+@pytest.mark.parametrize("foul_type", ["CMU_DI", "CMU_FL", "CMT1", "CMT2"])
+def test_fouls_accept_the_e2026_foul_codes(foul_type: str) -> None:
     """Break caught: el_get_fouls refuses a code the E2026 event stream carries."""
     cursor = RecordingCursor([(["season_code"], [("E2026",)]), (["total"], [(0,)])])
     # The scripted cursor has no answer for the third statement, so the call stops
@@ -1718,14 +1718,49 @@ def test_fouls_accept_the_three_e2026_foul_codes(foul_type: str) -> None:
     assert cursor.parameters[1] == ("E2026", foul_type)
 
 
+def test_fouls_select_includes_technical_2_for_cmt2() -> None:
+    """Break caught: CMT2 is accepted as a filter but omitted from the breakdown columns."""
+    cursor = RecordingCursor(
+        [
+            (["season_code"], [("E2026",)]),
+            (["total"], [(1,)]),
+            (
+                ["player_id", "team_code", "committed", "technical_2", "drawn"],
+                [("P001", "TEL", 1, 1, 0)],
+            ),
+            (
+                [
+                    "games_included",
+                    "total_games",
+                    "first_game",
+                    "last_game",
+                    "scheduled_games",
+                    "last_loaded_at",
+                ],
+                [(70, 70, None, None, 380, None)],
+            ),
+            (["reason", "games"], []),
+            (["games"], [(0,)]),
+        ]
+    )
+
+    response = get_fouls(cursor, {"season": "E2026", "foul_type": "CMT2"})
+
+    assert response["rows"][0]["technical_2"] == 1
+    assert "count(*) filter (where playtype = 'CMT2') as technical_2" in cursor.statements[2]
+
+
 def test_fouls_tool_enum_lists_exactly_the_codes_the_query_accepts() -> None:
     """Break caught: the schema the model reads and the validation the server runs drift apart."""
     from euroleague.mcp.queries import FOUL_TYPES
     from euroleague.mcp.tools import build_registry
 
     registry = build_registry(lambda query, arguments: {})
-    schema = registry["el_get_fouls"].input_schema
+    tool = registry["el_get_fouls"]
+    schema = tool.input_schema
     assert tuple(schema["properties"]["foul_type"]["enum"]) == FOUL_TYPES
+    assert "CMT2" in FOUL_TYPES
+    assert "CMT2" in tool.description
 
 
 def test_fouls_reject_an_unknown_group_by() -> None:
