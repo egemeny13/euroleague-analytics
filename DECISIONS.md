@@ -118,7 +118,7 @@ needs a storage measurement first.
 
 ## 12. The Supabase project
 
-`euroleague-analytics`, ref `pctiewdpstnwcutrvegu`, `eu-central-1`, free plan.
+`euroleague-analytics`, ref `<supabase-project-ref>`, `eu-central-1`, free plan.
 An empty project already uses 25,688,885 bytes, so the usable budget is
 474,311,115. Free projects pause after seven idle days.
 
@@ -390,8 +390,7 @@ undeclared third-party import fails the suite. Amended by 87.
 
 ## 47. Launch media lives in its own repository
 
-Media production lives in
-[`euroleague-analytics-launch`](https://github.com/egemeny13/euroleague-analytics-launch);
+Media production lives in a separate private launch-media repository;
 the website (`site/`), launch copy and claims stay here.
 **Condition:** before a site deploy, thread or render, re-verify displayed tool
 names and numbers against this repository.

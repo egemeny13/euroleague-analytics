@@ -1,41 +1,61 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Privacy Policy — EuroLeague Analytics</title>
-  <meta name="description" content="Privacy Policy for EuroLeague Analytics and the Model Context Protocol (MCP) server operated by Egemen Yücelen at euroleague.egemenyucelen.me.">
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — EuroLeague Analytics</title>
+<meta name="description" content="Privacy Policy for EuroLeague Analytics and the Model Context Protocol (MCP) server operated by Egemen Yücelen at euroleague.egemenyucelen.me.">
+<link rel="canonical" href="https://euroleague.egemenyucelen.me/privacy.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EuroLeague Analytics">
+<meta property="og:title" content="Privacy Policy — EuroLeague Analytics">
+<meta property="og:description" content="Privacy Policy for EuroLeague Analytics and the Model Context Protocol (MCP) server operated by Egemen Yücelen at euroleague.egemenyucelen.me.">
+<meta property="og:url" content="https://euroleague.egemenyucelen.me/privacy.html">
+<meta property="og:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy Policy — EuroLeague Analytics">
+<meta name="twitter:description" content="Privacy Policy for EuroLeague Analytics and the Model Context Protocol (MCP) server operated by Egemen Yücelen at euroleague.egemenyucelen.me.">
+<meta name="twitter:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <header>
-    <div class="container nav-wrapper">
-      <a href="index.html" class="brand">
-        <span>EuroLeague Analytics</span>
-        <span class="brand-badge">MCP</span>
-      </a>
-      <nav>
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="support.html">Support</a></li>
-          <li><a href="privacy.html" style="color: var(--accent-primary);">Privacy</a></li>
-          <li><a href="https://github.com/egemeny13/euroleague-analytics" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
 
-  <main class="container">
-    <article class="page-content">
+<header class="topbar">
+  <a class="wordmark" href="./">
+    <span class="wordmark-mark" aria-hidden="true"></span>
+    EuroLeague Analytics
+  </a>
+  <nav class="topnav" aria-label="Main">
+    <a class="quiet-link" href="./">Home</a>
+    <a class="quiet-link" href="support.html">Support</a>
+    <a class="quiet-link" href="privacy.html" aria-current="page">Privacy</a>
+    <a class="quiet-link" href="https://github.com/egemeny13/euroleague-analytics" target="_blank" rel="noopener noreferrer">Source</a>
+  </nav>
+</header>
+
+<div class="courtgrid" aria-hidden="true">
+  <span class="rail rail-left"></span>
+  <span class="rail rail-right"></span>
+</div>
+
+<main id="main">
+  <section class="doc">
+    <article class="doc-inner page-content on-court">
       <h1>Privacy Policy</h1>
       <div class="page-meta">
-        <span>Effective Date: August 31, 2026</span> &bull;
+        <span>Effective Date: August 31, 2026</span>
+        <span aria-hidden="true">&bull;</span>
+        <span>Last Updated: December 11, 2026</span>
+        <span aria-hidden="true">&bull;</span>
         <span>Operator: Egemen Y&uuml;celen</span>
       </div>
 
       <div class="alert-box">
-        <p><strong>Summary:</strong> EuroLeague Analytics is an open-source basketball analytics warehouse and MCP server. We do not use cookies, we do not run third-party advertising or tracker pixels, and we do not sell or monetize personal user data.</p>
+        <p><strong>Summary:</strong> EuroLeague Analytics is an open-source basketball analytics warehouse and MCP server. We do not set tracking cookies, we do not run third-party advertising or tracker pixels, and we do not sell or monetize personal user data.</p>
       </div>
 
       <h2>1. Overview and Scope</h2>
@@ -48,17 +68,17 @@
         When you visit <code>euroleague.egemenyucelen.me</code>:
       </p>
       <ul>
-        <li><strong>Zero Cookies:</strong> We do not set or read any cookies (session, tracking, or persistent) on your browser.</li>
-        <li><strong>No Analytics Trackers:</strong> We do not embed Google Analytics, Meta Pixels, tracking beacons, or telemetry scripts.</li>
-        <li><strong>Self-Contained Assets:</strong> All stylesheets and fonts are self-contained and served directly from the site domain.</li>
+        <li><strong>Zero Tracking Cookies:</strong> The site does not set or read any tracking, advertising, or session cookies in your browser.</li>
+        <li><strong>No Third-Party Advertising or Tracking Pixels:</strong> We do not embed Google Analytics, Meta Pixels, advertising beacons, or third-party behavioral tracking scripts. Cloudflare edge infrastructure handles DNS, HTTPS/TLS termination, security protection, and basic aggregate traffic metrics.</li>
+        <li><strong>Self-Contained Assets:</strong> All stylesheets, scripts, and fonts are self-contained and served directly from the site domain.</li>
       </ul>
 
       <h2>3. Authentication and OAuth Token Processing</h2>
       <p>
-        The hosted MCP server (<code>https://euroleague-analytics-mcp.fly.dev/mcp</code>) provides authenticated read-only access to our database. When connecting via Google OAuth or Auth0:
+        The hosted MCP server (<code>https://euroleague-analytics-mcp.fly.dev/mcp</code>) provides authenticated read-only access to the warehouse using OAuth 2.0 bearer token authentication via Auth0 (with Google sign-in):
       </p>
       <ul>
-        <li><strong>Purpose of Authentication:</strong> Authentication is required solely to verify that a connecting client possesses the required read permission (<code>read:warehouse</code>) and to protect database infrastructure from denial-of-service abuse.</li>
+        <li><strong>Purpose of Authentication:</strong> OAuth 2.0 bearer token authentication via Auth0 is used to identify connecting clients for per-subject daily row quotas and to protect database infrastructure from denial-of-service abuse.</li>
         <li><strong>Token Validation:</strong> Access tokens (JWTs) are validated in memory against the identity provider's JSON Web Key Set (JWKS). We verify signature authenticity, token audience (<code>aud</code>), issuer authority (<code>iss</code>), and expiration.</li>
         <li><strong>No Profile Harvesting:</strong> We do not store your real name, email address, profile picture, or social graph.</li>
       </ul>
@@ -84,7 +104,7 @@
         <li><strong>Fly.io:</strong> Hosts the containerized MCP HTTP server instance in the European Union region.</li>
         <li><strong>Supabase (PostgreSQL):</strong> Hosts the basketball analytics warehouse and row-budget accounting ledger in Frankfurt, Germany (EU region).</li>
         <li><strong>GitHub Pages:</strong> Hosts the open-source repository and static website files.</li>
-        <li><strong>Cloudflare:</strong> Provides DNS routing, TLS termination, and edge CDN delivery for <code>euroleague.egemenyucelen.me</code>.</li>
+        <li><strong>Cloudflare:</strong> Provides DNS routing, TLS termination, edge CDN delivery, security, and basic aggregate traffic metrics for <code>euroleague.egemenyucelen.me</code>.</li>
       </ul>
 
       <h2>6. Data Sharing and Sale</h2>
@@ -102,21 +122,23 @@
         GitHub: <a href="https://github.com/egemeny13/euroleague-analytics" target="_blank" rel="noopener noreferrer">github.com/egemeny13/euroleague-analytics</a>
       </p>
     </article>
-  </main>
+  </section>
+</main>
 
-  <footer>
-    <div class="container footer-content">
-      <div>
-        <p>&copy; 2026 Egemen Y&uuml;celen. Open source under the <a href="https://github.com/egemeny13/euroleague-analytics/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>.</p>
-      </div>
-      <ul class="footer-links">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="support.html">Support &amp; Help</a></li>
-        <li><a href="privacy.html">Privacy Policy</a></li>
-        <li><a href="https://github.com/egemeny13/euroleague-analytics" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-      </ul>
-    </div>
-  </footer>
+<footer class="footer">
+  <div class="footer-inner on-court">
+    <span>EuroLeague Analytics</span>
+    <nav aria-label="Footer">
+      <a class="quiet-link" href="./">Home</a>
+      <a class="quiet-link" href="support.html">Support</a>
+      <a class="quiet-link" href="privacy.html">Privacy</a>
+      <a class="quiet-link" href="https://github.com/egemeny13/euroleague-analytics" target="_blank" rel="noopener noreferrer">Source</a>
+    </nav>
+    <span class="footer-note">
+      &copy; 2026 Egemen Y&uuml;celen. Open source under the <a class="quiet-link" href="https://github.com/egemeny13/euroleague-analytics/blob/master/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>. Not affiliated with Euroleague Basketball.
+    </span>
+  </div>
+</footer>
 
 </body>
 </html>

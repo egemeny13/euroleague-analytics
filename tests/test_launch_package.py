@@ -314,7 +314,9 @@ def test_the_turkish_page_is_reached_by_redirect_and_can_always_be_left() -> Non
     head = index_text.split("</head>", 1)[0]
     assert "navigator.language" in head, "index.html must read the browser language"
     assert "tr/" in head, "the redirect must name the Turkish page"
-    assert "lang=en" in head, "a visitor who asked for English must not be redirected"
+    assert 'params.get("lang") === "en"' in head or "lang=en" in head, (
+        "a visitor who asked for English must not be redirected"
+    )
     assert "navigator.language" not in turkish_text, (
         "the Turkish page must never redirect; it is where the redirect lands"
     )
@@ -702,3 +704,77 @@ def test_page_background_keeps_only_the_sideline_system() -> None:
     assert "<svg" not in background
     assert "halfway" not in background
     assert ".claim::before" in stylesheet
+
+
+def test_all_html_pages_include_canonical_opengraph_and_twitter_tags() -> None:
+    """Every HTML page declares canonical, OpenGraph, and Twitter Card metadata."""
+    expected_urls = {
+        "index.html": "https://euroleague.egemenyucelen.me/",
+        "tr/index.html": "https://euroleague.egemenyucelen.me/tr/",
+        "support.html": "https://euroleague.egemenyucelen.me/support.html",
+        "privacy.html": "https://euroleague.egemenyucelen.me/privacy.html",
+        "chatgpt/index.html": "https://euroleague.egemenyucelen.me/chatgpt/",
+    }
+    base_url = "https://euroleague.egemenyucelen.me/"
+
+    for filename, expected_url in expected_urls.items():
+        head = (SITE_DIR / filename).read_text(encoding="utf-8").split("</head>", 1)[0]
+        assert f'<link rel="canonical" href="{expected_url}">' in head, (
+            f"{filename} missing canonical link for {expected_url}"
+        )
+        assert '<meta property="og:type" content="website">' in head, f"{filename} missing og:type"
+        assert 'property="og:site_name"' in head, f"{filename} missing og:site_name"
+        assert 'property="og:title"' in head, f"{filename} missing og:title"
+        assert 'property="og:description"' in head, f"{filename} missing og:description"
+        assert f'<meta property="og:url" content="{expected_url}">' in head, (
+            f"{filename} missing og:url for {expected_url}"
+        )
+        assert '<meta name="twitter:card" content="summary_large_image">' in head, (
+            f"{filename} missing twitter:card"
+        )
+        assert 'name="twitter:title"' in head, f"{filename} missing twitter:title"
+        assert 'name="twitter:description"' in head, f"{filename} missing twitter:description"
+
+        og_img = re.search(r'<meta property="og:image" content="([^"]+)">', head)
+        tw_img = re.search(r'<meta name="twitter:image" content="([^"]+)">', head)
+        assert og_img is not None, f"{filename} missing og:image"
+        assert tw_img is not None, f"{filename} missing twitter:image"
+        assert og_img.group(1) == tw_img.group(1), f"{filename} og:image and twitter:image differ"
+        assert og_img.group(1).startswith(base_url), f"{filename} og:image must be absolute HTTPS"
+        rel_asset = og_img.group(1).removeprefix(base_url)
+        assert (SITE_DIR / rel_asset).is_file(), (
+            f"{filename} og:image points to missing asset site/{rel_asset}"
+        )
+
+
+def test_doc_pages_load_fonts_stylesheet_and_favicon() -> None:
+    """Support and privacy pages use the same fonts, stylesheet, and favicon as the main site."""
+    for filename in ("support.html", "privacy.html"):
+        head = (SITE_DIR / filename).read_text(encoding="utf-8").split("</head>", 1)[0]
+        assert '<link rel="icon" href="icon.svg" type="image/svg+xml">' in head, (
+            f"{filename} missing favicon"
+        )
+        assert '<link rel="stylesheet" href="fonts.css">' in head, f"{filename} missing fonts.css"
+        assert '<link rel="stylesheet" href="style.css">' in head, f"{filename} missing style.css"
+
+
+def test_site_facts_and_support_guide_match_registered_tool_count() -> None:
+    """Both landing pages and the support guide list the exact registered tool count."""
+    expected_dt = f"<dt>{len(TOOL_NAMES)}</dt>"
+    for filename in ("index.html", "tr/index.html"):
+        content = (SITE_DIR / filename).read_text(encoding="utf-8")
+        assert expected_dt in content, f"{filename} missing {expected_dt} in facts list"
+        assert "INVITE-ONLY" not in content, f"{filename} still exposes internal pre-launch note"
+
+    support_text = (SITE_DIR / "support.html").read_text(encoding="utf-8")
+    listed_tools = set(re.findall(r"<code>(el_[a-z_]+)</code>", support_text))
+    missing_tools = set(TOOL_NAMES) - listed_tools
+    assert not missing_tools, f"support.html omits registered tools: {sorted(missing_tools)}"
+
+    fouls_line = next(
+        (line for line in support_text.splitlines() if "<code>el_get_fouls</code>" in line), ""
+    )
+    assert fouls_line, "support.html missing el_get_fouls description"
+    assert "shooting" not in fouls_line.lower(), (
+        "support.html must not claim shooting foul breakdown on el_get_fouls"
+    )

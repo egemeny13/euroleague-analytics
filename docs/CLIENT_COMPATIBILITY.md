@@ -26,20 +26,20 @@ Verification labels strictly follow protocol verification rules:
 
 | Client / Platform | Supported Transports | Auth Methods | Discovered Tools | Status | Verification Details & Documentation Base |
 |---|---|---|:---:|:---:|---|
-| **MCP Inspector** (`@modelcontextprotocol/inspector`) | `stdio`, Streamable HTTP, SSE | Stdio (direct), OAuth 2.1, Bearer | 14 | **✅ Verified** | Tested with `--strict` schema validation (exit code 0) and live `el_describe_warehouse` execution. |
-| **Claude Code CLI** | `stdio`, Streamable HTTP | Local env, OAuth 2.1, Bearer | 14 | **✅ Verified** | Live `claude mcp add` and connection health check confirmed against `scripts/mcp_server.py`. |
-| **Claude Desktop** | `stdio`, Streamable HTTP | Local env (stdio), OAuth DCR (remote) | 14 | **✅ Verified** | Native Anthropic reference client; standard MCP protocol compliant. |
-| **Gemini Spark (Google AI Pro / Ultra)** | Streamable HTTP | OAuth 2.1 (Google PKCE) | 14 | **✅ Verified** | Live verified on 2026-09-17. Connected via `Settings & help → Connected apps → Custom apps for Spark`. Invoked in chat using `@<app-name>`. Returned 732 games across E2024 and E2025 via `el_describe_warehouse`. |
-| **Gemini CLI** | `stdio`, Streamable HTTP | Local env (stdio), Bearer | 14 | **✅ Verified** | Live `gemini mcp add` and connection status `✓ Connected` confirmed. |
-| **Google Antigravity CLI (`agy`) & IDE** | `stdio`, Streamable HTTP | Local env (stdio), Remote MCP | 14 | **✅ Verified** | Native Antigravity MCP integration with full tool discovery and execution via `agy mcp add`. |
-| **OpenAI / ChatGPT (Apps SDK)** | Streamable HTTP, SSE | OAuth 2.1, Bearer | 14 | **⚠️ Expected** | Complies with [OpenAI MCP Apps specification](https://developers.openai.com/plugins/build/mcp-server). Isolated challenge endpoint at `/.well-known/openai-apps-challenge`. Custom connectors need a paid plan and Developer mode (`Settings → Security and login`), then `Settings → Plugins → +`; checked against OpenAI's developer documentation on 2026-09-06. Directory listing submitted 2026-09-02, in review. |
+| **MCP Inspector** (`@modelcontextprotocol/inspector`) | `stdio`, Streamable HTTP, SSE | Stdio (direct), OAuth 2.1, Bearer | 17 | **✅ Verified** | Tested with `--strict` schema validation (exit code 0) and live `el_describe_warehouse` execution. |
+| **Claude Code CLI** | `stdio`, Streamable HTTP | Local env, OAuth 2.1, Bearer | 17 | **✅ Verified** | Live `claude mcp add` and connection health check confirmed against `scripts/mcp_server.py`. |
+| **Claude Desktop** | `stdio`, Streamable HTTP | Local env (stdio), OAuth DCR (remote) | 17 | **✅ Verified** | Native Anthropic reference client; standard MCP protocol compliant. |
+| **Gemini Spark (Google AI Pro / Ultra)** | Streamable HTTP | OAuth 2.1 (Google PKCE) | 17 | **✅ Verified** | Live verified on 2026-09-17. Connected via `Settings & help → Connected apps → Custom apps for Spark`. Invoked in chat using `@<app-name>`. Returned 732 games across E2024 and E2025 via `el_describe_warehouse`. |
+| **Gemini CLI** | `stdio`, Streamable HTTP | Local env (stdio), Bearer | 17 | **✅ Verified** | Live `gemini mcp add` and connection status `✓ Connected` confirmed. |
+| **Google Antigravity CLI (`agy`) & IDE** | `stdio`, Streamable HTTP | Local env (stdio), Remote MCP | 17 | **✅ Verified** | Native Antigravity MCP integration with full tool discovery and execution via `agy mcp add`. |
+| **OpenAI / ChatGPT (Apps SDK)** | Streamable HTTP, SSE | OAuth 2.1, Bearer | 17 | **⚠️ Expected** | Complies with [OpenAI MCP Apps specification](https://developers.openai.com/plugins/build/mcp-server). Isolated challenge endpoint at `/.well-known/openai-apps-challenge`. Custom connectors need a paid plan and Developer mode (`Settings → Security and login`), then `Settings → Plugins → +`; checked against OpenAI's developer documentation on 2026-09-06. Directory listing submitted 2026-09-02, in review. |
 | **Gemini app (consumer, free)** | — | — | 0 | **❌ Unsupported** | The free Gemini web and mobile app has no way to add a custom MCP server (checked 2026-09-06). Custom connected apps exist in Gemini Spark (paid, personal account, 18+) under `Settings & help → Connected apps → Custom apps for Spark`, and in Gemini Enterprise/Business (admin-configured). Free users are pointed to Claude's free plan. |
-| **Cursor IDE** | `stdio`, Streamable HTTP / SSE | Local env, Bearer | 14 | **⚠️ Expected** | Powered by official `@modelcontextprotocol/sdk`. Configured via `~/.cursor/mcp.json`. |
-| **Codex** | `stdio`, Streamable HTTP | Local env, Bearer | 14 | **⚠️ Expected** | Standard stdio and remote MCP integration via project configuration. |
-| **Windsurf (Codeium)** | `stdio`, SSE / Streamable HTTP | Local env, Bearer | 14 | **⚠️ Expected** | Cascade MCP engine. Configured via `~/.codeium/windsurf/mcp_config.json`. |
-| **Zed Editor** | `stdio`, Streamable HTTP | Local env, Bearer | 14 | **⚠️ Expected** | Native context servers via Zed `settings.json`. |
-| **Continue.dev** | `stdio`, SSE | Local env, Bearer | 14 | **⚠️ Expected** | Open-source AI assistant via `config.json` `mcpServers` block. |
-| **Goose (Block)** | `stdio`, Streamable HTTP | Local env, Bearer | 14 | **⚠️ Expected** | Autonomous developer agent via `goose configure`. |
+| **Cursor IDE** | `stdio`, Streamable HTTP / SSE | Local env, Bearer | 17 | **⚠️ Expected** | Powered by official `@modelcontextprotocol/sdk`. Configured via `~/.cursor/mcp.json`. |
+| **Codex** | `stdio`, Streamable HTTP | Local env, Bearer | 17 | **⚠️ Expected** | Standard stdio and remote MCP integration via project configuration. |
+| **Windsurf (Codeium)** | `stdio`, SSE / Streamable HTTP | Local env, Bearer | 17 | **⚠️ Expected** | Cascade MCP engine. Configured via `~/.codeium/windsurf/mcp_config.json`. |
+| **Zed Editor** | `stdio`, Streamable HTTP | Local env, Bearer | 17 | **⚠️ Expected** | Native context servers via Zed `settings.json`. |
+| **Continue.dev** | `stdio`, SSE | Local env, Bearer | 17 | **⚠️ Expected** | Open-source AI assistant via `config.json` `mcpServers` block. |
+| **Goose (Block)** | `stdio`, Streamable HTTP | Local env, Bearer | 17 | **⚠️ Expected** | Autonomous developer agent via `goose configure`. |
 
 ---
 
@@ -54,7 +54,7 @@ Use these standardized questions and expected data shapes to verify any client a
 - **Expected Result**: Returns coverage of seasons (`E2024`, `E2025`, `E2026`), excluded game counts and reasons, coordinate coverage status, and caveats regarding minutes basis and possession reconstructions.
 
 ### Test 2: Game Lookup & Schedule Search
-- **Prompt**: *"Find the games between Panathinaikos and Olympiacos in the 2023-24 season."*
+- **Prompt**: *"Find the games between Panathinaikos and Olympiacos in the 2024-25 season."*
 - **Target Tool**: `el_find_games`
 - **Arguments**: `{"season": "E2024", "team": "PAN", "opponent": "OLY"}`
 - **Expected Result**: Returns list of derby matchups with gamecodes, dates, rounds, and final scores.

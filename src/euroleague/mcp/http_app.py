@@ -395,7 +395,13 @@ def _call_record(
 
 
 def caller_subject() -> str:
-    """Who to count a call against: the authenticated client, or a shared bucket.
+    """Who to count a call against: the authenticated user, client, or a shared bucket.
+
+    Prefers the token's `sub` claim so users sharing one public OAuth client ID
+    (for example, the shared PKCE connector client) each get their own rate-limit
+    and daily row-budget allowance instead of sharing one bucket. Falls back to
+    `client_id` for client-credentials tokens with no `sub`, and to one shared
+    anonymous bucket when unauthenticated.
 
     Falling back to one shared bucket is deliberate. If an unidentified caller
     got its own allowance, the cap could be sidestepped entirely by not
@@ -410,7 +416,7 @@ def caller_subject() -> str:
         return ANONYMOUS_SUBJECT
     if token is None:
         return ANONYMOUS_SUBJECT
-    return token.client_id or ANONYMOUS_SUBJECT
+    return token.subject or token.client_id or ANONYMOUS_SUBJECT
 
 
 # Matches the stdio server's framing in protocol.py, which serialises every tool
@@ -512,12 +518,14 @@ def build_app(
             available = ", ".join(sorted(registry)) or "none"
             return _tool_error(f"Unknown tool {params.name!r}. Available tools: {available}.")
 
+        subject = caller_subject()
+
         # Checked before any work is done, and reported as a tool error so the
         # model reads "wait a moment" and can act on it, rather than seeing a
         # broken request it cannot interpret.
         if cap is not None:
             try:
-                cap.check(caller_subject())
+                cap.check(subject)
             except RateLimitExceeded as refused:
                 return _tool_error(str(refused))
 
@@ -548,7 +556,7 @@ def build_app(
                 payload = await anyio.to_thread.run_sync(
                     lambda: run_with_row_budget(
                         row_budget,
-                        caller_subject(),
+                        subject,
                         tool.handler,
                         arguments,
                     )

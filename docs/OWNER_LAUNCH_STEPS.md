@@ -9,11 +9,10 @@ A chronological, actionable reference guide for the repository owner to prepare,
 - The engineering goal queue is clear: all 33 recorded goals are complete.
   R-12 and R-13 are complete, and R-14's implementation is complete through
   the offline and manual-workflow gates.
-- Media production now lives in the separate
-  [`euroleague-analytics-launch`](https://github.com/egemeny13/euroleague-analytics-launch)
-  repository. It owns the Remotion source, launch video, original product-demo
-  micro-clips, social cards, audio, fonts, licences and creative brief. Do not
-  copy that package back into this warehouse repository.
+- Media production lives in a separate private launch-media repository. It
+  owns the Remotion source, launch video, original product-demo micro-clips,
+  social cards, audio, fonts, licences and creative brief. Do not copy that
+  package back into this warehouse repository.
 - This repository still owns the deployable website under `site/`, the final
   announcement copy, launch narrative, schedule and verified product claims.
   The media repository's `BRIEF.md` is creative working material and its former
@@ -60,13 +59,13 @@ Configure the DNS zone for `egemenyucelen.me`:
 
 ## 2. Auth0 Production Readiness (R-13)
 
-Perform these steps in the Auth0 Dashboard (`dev-ew0k6i4pmarjvgkn`) before making the server public.
+Perform these steps in the Auth0 Dashboard (`<auth0-tenant>`) before making the server public.
 
 ### Step 2.1: Replace Developer Keys with Project Google OAuth Credentials (CRITICAL)
 1. Go to **Google Cloud Console &rarr; APIs & Services &rarr; Credentials**.
 2. Create **OAuth 2.0 Client ID** (Application type: *Web application*).
 3. Set Authorized redirect URIs:
-   - `https://dev-ew0k6i4pmarjvgkn.us.auth0.com/login/callback`
+   - `https://<auth0-tenant>.us.auth0.com/login/callback`
    - (If custom domain enabled): `https://auth.egemenyucelen.me/login/callback`
 4. In **Auth0 Dashboard &rarr; Authentication &rarr; Social &rarr; Google / Gmail**:
    - Paste the Google Client ID and Client Secret.

@@ -29,7 +29,7 @@ Key properties verified live:
 | **Availability** | Always-on (`min_machines_running = 1`, `auto_stop_machines = false`) |
 | **Runtime** | `python:3.14-slim`, non-root user `appuser` (uid 10001) |
 | **Transport** | StreamableHTTP (MCP SDK 2.1.1 low-level Server + Starlette / Uvicorn) |
-| **Authorization Server** | Auth0 (`https://dev-ew0k6i4pmarjvgkn.us.auth0.com`) |
+| **Authorization Server** | Auth0 (`https://<auth0-tenant>.us.auth0.com`) |
 
 ---
 
@@ -80,7 +80,7 @@ curl -s https://euroleague-analytics-mcp.fly.dev/.well-known/oauth-protected-res
 {
   "resource": "https://euroleague-analytics-mcp.fly.dev/mcp",
   "authorization_servers": [
-    "https://dev-ew0k6i4pmarjvgkn.us.auth0.com"
+    "https://<auth0-tenant>.us.auth0.com"
   ],
   "bearer_methods_supported": [
     "header"

@@ -14,13 +14,14 @@ derived layer: exact possession counts, four factors, and lineup-level on/off
 metrics reconstructed from play-by-play events. Work that does not serve that
 layer is out of scope.
 
-## About the owner
+## Engineering review and communication
 
-The owner directs the project but does not read Python or SQL, so a logic error
-will not be caught in review. Correctness has to come from tests and invariants.
+Every logic change must be backed by automated invariant tests and explicit
+verification evidence before review. Correctness comes from tests, invariants,
+and reproducible measurements rather than inspection alone.
 
 - When you change behaviour, explain in plain language what it does and why.
-  Skip the line-by-line tour; focus on what the owner needs to decide or trust.
+  Skip the line-by-line tour; focus on decisions, trade-offs, and evidence.
 - When a choice has a real trade-off, state it plainly and let the owner pick.
 - Prefer readable code over clever code.
 

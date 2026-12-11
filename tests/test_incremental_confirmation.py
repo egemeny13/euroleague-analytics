@@ -469,7 +469,7 @@ def test_disposable_target_still_refuses_production_from_the_environment(
     # pooler username validation, which would fire first on a malformed one.
     monkeypatch.setenv(
         "EL_TEST_DATABASE_URL",
-        "postgresql://postgres.pctiewdpstnwcutrvegu:secret"
+        "postgresql://postgres.abcdefghijklmnopqrst:secret"
         "@aws-0-eu-central-1.pooler.supabase.com:5432/postgres",
     )
 

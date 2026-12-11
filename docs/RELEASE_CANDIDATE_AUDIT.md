@@ -528,10 +528,10 @@ The docstring itself needs a hand edit.
 
 **Locations:** `.env.example:13` and `.env.example:33`
 
-The example file carries the real project reference `pctiewdpstnwcutrvegu` three
-times — as a hostname (`db.pctiewdpstnwcutrvegu.supabase.co`), as a database
-user (`postgres.pctiewdpstnwcutrvegu`), and as
-`SUPABASE_URL=https://pctiewdpstnwcutrvegu.supabase.co`.
+The example file carried the live project reference `<supabase-project-ref>` three
+times — as a hostname (`db.<supabase-project-ref>.supabase.co`), as a database
+user (`postgres.<supabase-project-ref>`), and as
+`SUPABASE_URL=https://<supabase-project-ref>.supabase.co`.
 
 ### Failure scenario
 

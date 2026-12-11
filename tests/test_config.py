@@ -24,15 +24,15 @@ from euroleague.config import (
 
 # Session mode: the pooler host on port 5432. The one this project uses.
 POOLER_URL = (
-    "postgresql://postgres.pctiewdpstnwcutrvegu:secret"
+    "postgresql://postgres.abcdefghijklmnopqrst:secret"
     "@aws-0-eu-central-1.pooler.supabase.com:5432/postgres"
 )
 # Transaction mode: same host, port 6543. No prepared statements.
 TRANSACTION_POOLER_URL = (
-    "postgresql://postgres.pctiewdpstnwcutrvegu:secret"
+    "postgresql://postgres.abcdefghijklmnopqrst:secret"
     "@aws-0-eu-central-1.pooler.supabase.com:6543/postgres"
 )
-DIRECT_URL = "postgresql://postgres:secret@db.pctiewdpstnwcutrvegu.supabase.co:5432/postgres"
+DIRECT_URL = "postgresql://postgres:secret@db.abcdefghijklmnopqrst.supabase.co:5432/postgres"
 
 
 def test_the_session_pooler_url_is_accepted() -> None:
@@ -255,7 +255,7 @@ SENTINEL_USER = "sentinel_user"
         (
             (
                 f"postgresql://{SENTINEL_USER}:{SENTINEL_PASSWORD}"
-                "@db.pctiewdpstnwcutrvegu.supabase.co:5432/postgres"
+                "@db.abcdefghijklmnopqrst.supabase.co:5432/postgres"
             ),
             DirectHostError,
             "pooler",

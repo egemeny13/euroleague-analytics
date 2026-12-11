@@ -3,13 +3,10 @@
 [![CI](https://github.com/egemeny13/euroleague-analytics/actions/workflows/ci.yml/badge.svg)](https://github.com/egemeny13/euroleague-analytics/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/Website-euroleague.egemenyucelen.me-blue)](https://euroleague.egemenyucelen.me)
-[![Launch Media](https://img.shields.io/badge/Launch-media-orange)](https://github.com/egemeny13/euroleague-analytics-launch)
 
 A validated data warehouse and [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for EuroLeague and EuroCup basketball, exposing precision play-by-play possessions, lineup on/off splits, four factors, and court shot charts directly to AI language models.
 
-The Remotion launch video, micro-clips and social cards are maintained in the
-separate [launch media repository](https://github.com/egemeny13/euroleague-analytics-launch).
-The deployable website remains in this repository under `site/`.
+The deployable website lives in this repository under `site/`.
 
 ---
 
@@ -32,12 +29,12 @@ Every number published by this warehouse is mechanically verified against offici
 
 | Metric / Dimension | Verified Value | Ground Truth & Evidence |
 |---|---|---|
-| **Loaded Public Games** | **732 games** | 330 in E2024 &bull; 402 in E2025 |
+| **Loaded Public Games** | **732 games** | Complete E2024 (330) &bull; E2025 (402), plus E2026 loading nightly |
 | **Reconstructed Possessions** | **107,311** | 47,829 in E2024 &bull; 59,482 in E2025 |
 | **Court Shot Coordinates** | **41,524 verified** | E2024 field goals with real half-court coordinates |
 | **Score Reconciliation** | **100.0%** | 0 point discrepancies across all 732 games |
-| **Player Minutes Precision** | **99.54%** | Exact second match against official box scores |
-| **Historical Archive** | **Backfill in progress** | E2003–E2025 target; every completed season passes a byte-for-byte restore gate |
+| **Player Minutes Precision** | **99.54%** | Exact second match against official box scores (measured on E2024) |
+| **Historical Archive** | **E2007–E2026 complete** | Immutable, checksummed cold archive of all 20 API-served seasons; every completed season passed a byte-for-byte restore gate (archived, not loaded in the public warehouse) |
 | **Dual-Path Evaluations** | **10 / 10 passed** | Verified via SQL and live MCP tool calls |
 
 ---
@@ -97,21 +94,24 @@ For clients that use a JSON MCP configuration, the shape is:
 The hosted endpoint uses OAuth. The client should follow the authorization discovery
 advertised by the server.
 
-The Fly deployment is configured to suspend its single machine when idle and
-resume when a request arrives (Decision 86). The first request after idle time
-can take longer. Normal resume retains process memory, but a restart or
-cold-start fallback may require the MCP client to create a new session.
-Persistent HTTP streams and continued requests can keep the machine awake;
-suspended root filesystem storage and traffic may still be billed.
+The Fly deployment runs warm (always-on) on a single Frankfurt (`fra`) machine,
+avoiding idle cold-start delays on MCP requests. A deploy or machine restart
+clears in-memory session state, so an MCP client may need to re-initialize its
+session after a release.
 
-The configuration remains in `fly.toml`. A direct live setting can be overwritten
-by the next default-branch CI deployment until the corresponding configuration
-change is merged. This policy reduces idle compute time; it does not guarantee
-a monthly spending cap.
+Deployment settings remain in `fly.toml`. Any ad-hoc live machine setting is
+overwritten by the next default-branch CI deployment until the corresponding
+configuration change is merged.
 
 ### Local stdio
 
-Clone the repository, configure your PostgreSQL connection string in `.env`, and point Claude Desktop to the local script:
+For most users, the hosted Streamable HTTP endpoint above is recommended because
+local stdio requires Python >= 3.14, installed dependencies, and a populated
+PostgreSQL warehouse of your own.
+
+To run locally against your own PostgreSQL warehouse, clone the repository,
+install dependencies (`pip install -r requirements.txt` and `pip install -e .`),
+configure `DATABASE_URL` in `.env`, and point Claude Desktop to the local script:
 
 ```json
 {
@@ -193,14 +193,14 @@ verification. See OpenAI's
 ```
 
 - **Daily Live Pipeline**: Automated fetch, incremental load, derived rebuild, and settlement re-checks running on GitHub Actions (`.github/workflows/e2026-live.yml`).
-- **View-Driven Query Layer**: MCP queries execute against seven optimized security-invoker views. Server execution runs in under 90 ms for lineup on/off leaderboards and under 1 ms for clutch possession filters.
+- **View-Driven Query Layer**: MCP queries execute against optimized security-invoker views. Server execution runs in under 90 ms for lineup on/off leaderboards and under 1 ms for clutch possession filters.
 - **Zero Hallucination Invariants**: Games exhibiting unresolvable timing anomalies are quarantined in `game_quality` and disclosed on every query.
 
 ---
 
 ## 7. Development & Testing
 
-Python &gt;= 3.14 is required.
+Python >= 3.14 is required.
 
 ```bash
 # Set up virtual environment
@@ -208,7 +208,7 @@ python -m venv .venv
 .venv/Scripts/pip install -r requirements-dev.txt   # Linux/macOS: .venv/bin/pip
 .venv/Scripts/pip install -e .
 
-# Run offline unit and integration tests (1,190+ tests, no network required)
+# Run offline unit and integration tests (1,770+ tests, no network required)
 .venv/Scripts/pytest
 
 # Run linter and formatter

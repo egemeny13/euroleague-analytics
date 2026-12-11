@@ -35,7 +35,7 @@ from euroleague.mcp.oauth_proxy import (
     proxy_base_url,
 )
 
-SHARED_CLIENT_ID = "xc7tUVTYYK77nIG2Dp5brRU976MwiSlI"
+SHARED_CLIENT_ID = "test-shared-client-id"
 RESOURCE = "https://euroleague-analytics-mcp.fly.dev/mcp"
 BASE = "https://euroleague-analytics-mcp.fly.dev"
 ISSUER = "https://auth.example.com"
