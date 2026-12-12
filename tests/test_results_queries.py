@@ -97,7 +97,6 @@ def test_last_n_is_ranked_after_home_and_opponent_filters(fixed_helpers: None) -
     cursor = RecordingCursor(
         [
             (["total"], [(10,)]),
-            (["total"], [(3,)]),
             (["gamecode", "minutes"], [(9, 31.5)]),
         ]
     )
@@ -119,13 +118,32 @@ def test_last_n_is_ranked_after_home_and_opponent_filters(fixed_helpers: None) -
     final_sql = cursor.statements[-1]
     assert "from v_player_game_log where season_code = %s and player_id = %s" in final_sql
     assert "is_home = %s and opponent_team_code = %s and not excluded_by_default" in final_sql
-    filtered_cte = final_sql.split(") select", maxsplit=1)[0]
-    assert "where season_code = %s and player_id = %s" in filtered_cte
-    assert "is_home = %s and opponent_team_code = %s and not excluded_by_default" in filtered_cte
     assert "game_datetime desc, gamecode desc" in final_sql
-    assert cursor.parameters[-1] == ("E2026", "P123", False, "OLY", 3, 1, 1)
+    assert cursor.parameters == [
+        ("E2026", "P123", False, "OLY"),
+        ("E2026", "P123", False, "OLY", 1, 1),
+    ]
+    assert response["total_available"] == 3
+    assert response["next_offset"] == 2
     assert response["minutes_basis"]["value"] == "raw"
     assert response["rows"][0]["gamecode"] == 9
+
+
+@pytest.mark.parametrize(
+    ("matches", "offset", "page_size", "total", "games"),
+    [(10, 2, 1, 3, [(8,)]), (10, 4, 0, 3, []), (1, 0, 3, 1, [(1,)])],
+)
+def test_game_log_pages_stop_at_last_n_or_the_end_of_matches(
+    fixed_helpers: None, matches, offset, page_size, total, games
+) -> None:
+    cursor = RecordingCursor([(["total"], [(matches,)]), (["gamecode"], games)])
+    response = get_game_log(
+        cursor, {"season": "E2026", "team": "PAN", "last_n": 3, "offset": offset}
+    )
+    assert cursor.parameters[-1] == ("E2026", "PAN", page_size, offset)
+    assert response["total_available"] == total
+    assert response["truncated"] is False
+    assert "next_offset" not in response
 
 
 def test_game_log_requires_exactly_one_player_or_team(fixed_helpers: None) -> None:

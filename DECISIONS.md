@@ -845,3 +845,26 @@ Decided by Claude from measurement; not yet reviewed by the owner.
 `v_foul_event` and the MCP fouls tool still list only Decision 88's codes, so
 game 52 under-counts one committed foul until a migration (owner-approved apply)
 adds `CMT2`.
+
+## 95. Restore optional game statistics without changing settlement evidence
+
+On 2026-12-11, run 48864720721 rejected 150 current GameStats entries.
+These v2 bodies support player identity and may arrive later than the three
+required game feeds. Restore one verified body per played game when present,
+including in private snapshots. Reject duplicates and unplayed identities.
+Archive new observations before the temporary runner directory disappears.
+Include GameStats and both season totals in byte comparisons. Only observations
+of the three settlement feeds advance Decision 7 checkpoints.
+
+## 96. Keep player totals attributable and tool filters explicit
+
+Grouping by player and taking the largest club code attached a combined
+season to one club. Return sorted `team_codes` and set `team_code` only for
+one contributing club. A team filter still scopes the line to that club.
+For game logs, cap the filtered count and page at `last_n` in timestamp and
+gamecode order. The date is derived from the same timestamp in migration 0030.
+Reject malformed stdio tool names and argument containers before dispatch so a
+bad filter cannot silently become an unfiltered call.
+
+The public pages and submission copy describe the loaded EuroLeague scope.
+Schema support alone does not establish hosted competition coverage.

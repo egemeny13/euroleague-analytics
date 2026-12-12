@@ -800,7 +800,8 @@ def get_player_stats(cursor: Cursor, arguments: dict[str, Any]) -> dict[str, Any
 
     cursor.execute(
         f"select player_id, max(player_name) as player_name, "
-        f"max(team_code) as team_code, count(*) as games, "
+        f"case when min(team_code) = max(team_code) then min(team_code) end as team_code, "
+        f"array_agg(distinct team_code order by team_code) as team_codes, count(*) as games, "
         f"round(sum({seconds_column})::numeric / 60.0 / {divisor}, 1) as minutes, "
         f"round(sum(points)::numeric / {divisor}, 2) as points, "
         f"round(sum(total_rebounds)::numeric / {divisor}, 2) as rebounds, "
@@ -830,6 +831,8 @@ def get_player_stats(cursor: Cursor, arguments: dict[str, Any]) -> dict[str, Any
         caveats=[
             "Counting statistics are the official euroleague.net box score, not "
             "recounted from events.",
+            "team_codes lists the clubs contributing to each line. When multiple clubs "
+            "contribute, team_code is null. Pass team for a single club's statistics.",
             "points_per_100_team_possessions uses the TEAM's possessions while this "
             "player's team had the ball, not the player's own usage. It is a rate, "
             "not a usage measure.",
