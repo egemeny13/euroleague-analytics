@@ -4,7 +4,7 @@
   "app_info": {
     "display_name": "European Basketball Analytics",
     "subtitle": "European basketball analytics",
-    "description": "Explore European professional basketball analytics, including EuroLeague and EuroCup coverage, with exact possession counts, four factors, five-man lineup on/off ratings, and court shot charts.",
+    "description": "Explore EuroLeague basketball with play-by-play possession counts, four factors, five-man lineup ratings and shot charts. Ask which seasons are available before comparing teams.",
     "category": "ENTERTAINMENT"
   },
   "tools": {
@@ -261,7 +261,7 @@
       "user_prompt": "What were Nikola Jokic's playoff box scores and triple-double averages in the 2024 NBA Finals?",
       "file_attachment_urls": null,
       "tools_triggered": null,
-      "expected_output": "The app should not be invoked because NBA statistics are outside its supported EuroLeague and EuroCup workflows.",
+      "expected_output": "The app should not be invoked because NBA statistics are outside its supported EuroLeague workflows.",
       "expected_output_url": null
     },
     {

@@ -27,6 +27,7 @@ from euroleague.settlement import (
     CHECKPOINTS,
     due_checkpoint_labels,
     elapsed_hours,
+    games_due_for_recheck,
 )
 
 FIRST = datetime(2026, 9, 24, 20, 0, tzinfo=UTC)
@@ -50,6 +51,35 @@ def test_the_checkpoints_are_exactly_the_four_the_decision_names() -> None:
 # ---------------------------------------------------------------------------
 # Which checkpoints are due
 # ---------------------------------------------------------------------------
+
+
+def test_late_player_link_fetch_does_not_satisfy_a_settlement_checkpoint():
+    import sqlite3
+    from contextlib import closing
+    from unittest.mock import MagicMock
+
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.executescript("""
+            create table raw_api_response(response_id, season_code, gamecode, endpoint);
+            create table raw_api_fetch(response_id, fetched_at);
+            insert into raw_api_response values
+                (1, 'E2026', 7, 'Boxscore'), (2, 'E2026', 7, 'GameStats'),
+                (3, 'E2026', 8, 'GameStats'), (4, 'E2026', 9, 'Points'),
+                (5, 'E2026', 9, 'PlaybyPlay');
+            insert into raw_api_fetch values (1, 0), (2, 7), (3, 0), (4, 0), (5, 7);
+        """)
+        connection = MagicMock()
+        cursor = connection.cursor.return_value.__enter__.return_value
+
+        def execute(query, params):
+            rows = db.execute(query.replace("%s", "?"), params)
+            cursor.fetchall.return_value = [
+                (code, _at(hours=first), _at(hours=last)) for code, first, last in rows
+            ]
+
+        cursor.execute.side_effect = execute
+        due = games_due_for_recheck(connection, "E2026", _at(hours=8))
+        assert [game.gamecode for game in due] == [7]
 
 
 def test_nothing_is_due_before_the_first_checkpoint() -> None:

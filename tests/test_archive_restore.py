@@ -15,6 +15,7 @@ from euroleague.archive import (
     CacheCompleteness,
     IncompleteSeasonCache,
     assert_complete_played_cache,
+    restore_and_compare,
     restore_current_season_cache,
     restore_for_resume,
 )
@@ -280,6 +281,56 @@ def test_restore_downloads_schedule_then_all_current_played_responses(tmp_path):
         ("Points", 9),
     ]
     assert cache.read_bytes(SEASON, "PlaybyPlay", 9) == b'{"game":9,"endpoint":"PlaybyPlay"}'
+
+
+def test_game_stats_restore_for_played_games_without_requiring_full_coverage(tmp_path):
+    connection, storage = archived_season(played=(7, 8))
+    body = b'{"players":[{"id":1}]}'
+    entry, compressed = _entry(8, "GameStats", 7, body)
+    connection.rows.append(tuple(vars(entry).values()))
+    storage.objects[entry.storage_path] = compressed
+    cache = ResponseCache(tmp_path / "cache")
+    snapshot = ResponseCache(tmp_path / "snapshot")
+
+    resumed = restore_for_resume(connection, cache, storage, SEASON)
+    assert resumed.missing_responses == 0
+    assert cache.game_stats_path(SEASON, 7).read_bytes() == body
+    restored = restore_current_season_cache(
+        connection, cache, storage, SEASON, snapshot_cache=snapshot
+    )
+    assert restored.completeness == CacheCompleteness(2, 2, 6, (7, 8))
+    assert restored.restored_responses == 8
+    assert snapshot.game_stats_path(SEASON, 7).read_bytes() == body
+    assert not snapshot.game_stats_path(SEASON, 8).exists()
+
+
+@pytest.mark.parametrize("restore", [restore_for_resume, restore_current_season_cache])
+@pytest.mark.parametrize(("code", "count", "error"), [(8, 1, "extra"), (7, 2, "duplicate")])
+def test_game_stats_still_require_unique_played_identities(tmp_path, restore, code, count, error):
+    connection, storage = archived_season(played=(7,), unplayed=(8,))
+    entry, _ = _entry(5, "GameStats", code, b"{}")
+    connection.rows.extend([tuple(vars(entry).values())] * count)
+    with pytest.raises(ArchiveIndexError, match=f"{error} current GameStats game {code}"):
+        restore(connection, ResponseCache(tmp_path), storage, SEASON)
+
+
+def test_compare_detects_drift_in_optional_sources(tmp_path):
+    connection, storage = archived_season(played=(7,))
+    reference = ResponseCache(tmp_path / "reference")
+    restore_current_season_cache(connection, reference, storage, SEASON)
+    entry, compressed = _entry(5, "GameStats", 7, b'{"original":true}')
+    connection.rows.append(tuple(vars(entry).values()))
+    storage.objects[entry.storage_path] = compressed
+    stats = reference.game_stats_path(SEASON, 7)
+    stats.parent.mkdir()
+    stats.write_bytes(b"{}")
+    for kind in ("players", "teams"):
+        reference.season_totals_path(SEASON, kind).write_bytes(b"{}")
+
+    diff = restore_and_compare(connection, storage, SEASON, reference, tmp_path / "restore")
+    assert not diff.matches
+    assert diff.differing == ("GameStats/7.json",)
+    assert diff.only_in_reference == ("season_totals_players.json", "season_totals_teams.json")
 
 
 def test_restore_includes_an_optional_current_roster_snapshot(tmp_path):

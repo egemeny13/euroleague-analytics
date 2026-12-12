@@ -4,17 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği</title>
-<meta name="description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<meta name="description" content="EuroLeague verilerini Claude, ChatGPT ya da Gemini'ye bağla. Maç kayıtlarından hesaplanan hücum sayılarını, beşli verimliliğini ve şut konumlarını kendi cümlelerinle sor.">
 <link rel="canonical" href="https://euroleague.egemenyucelen.me/tr/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="EuroLeague Analytics">
 <meta property="og:title" content="EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği">
-<meta property="og:description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<meta property="og:description" content="EuroLeague verilerini Claude, ChatGPT ya da Gemini'ye bağla. Maç kayıtlarından hesaplanan hücum sayılarını, beşli verimliliğini ve şut konumlarını kendi cümlelerinle sor.">
 <meta property="og:url" content="https://euroleague.egemenyucelen.me/tr/">
 <meta property="og:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="EuroLeague Analytics — Yapay zekâ asistanın için EuroLeague analitiği">
-<meta name="twitter:description" content="EuroLeague play-by-play verilerini Claude, ChatGPT ya da Gemini'ye bağla; basketbol sorularını kendi cümlelerinle sor. Anlık maç akışından modellenen net hücumlar, beşli verimlilikleri ve şut koordinatları.">
+<meta name="twitter:description" content="EuroLeague verilerini Claude, ChatGPT ya da Gemini'ye bağla. Maç kayıtlarından hesaplanan hücum sayılarını, beşli verimliliğini ve şut konumlarını kendi cümlelerinle sor.">
 <meta name="twitter:image" content="https://euroleague.egemenyucelen.me/hero-demo.jpg">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="https://euroleague.egemenyucelen.me/">
@@ -62,9 +62,8 @@
       <div class="hero-copy on-court">
         <h1>EuroLeague verilerini her gün kullandığın yapay zekâya bağla.</h1>
         <p class="lede">
-          Bir kez bağla, ardından basketbol sorularını dilediğin gibi sor: her beşli,
-          her şut denemesi, parkedeki her saniye. <strong>Ne ayrı bir uygulama indirmek gerek,
-          ne de karmaşık tablolarla boğuşmak.</strong>
+          Hangi beşli daha verimli? Takım şutlarını nereden kullanıyor?
+          <strong>Ayrı bir uygulama indirmeden kendi asistanına sor.</strong>
         </p>
         <div class="actions">
           <a class="button-solid button-lg" href="#connect">Bağla</a>
@@ -156,7 +155,7 @@
           </div>
         </figure>
         <figcaption class="demo-caption on-court" id="demo-caption">
-          Veri ambarımızdan gerçek bir sorgu örneği. Model Context Protocol (MCP) destekleyen her yapay zekâ asistanında aynı şekilde çalışır.
+          Daha önce kaydedilmiş bir sorgu örneği. Sezonları karşılaştırmadan önce asistanından güncel veri kapsamını kontrol etmesini iste.
         </figcaption>
       </div>
     </div>
@@ -177,11 +176,10 @@
   <section class="claim" id="shots">
     <div class="claim-inner">
       <div class="claim-copy">
-        <h2>Şutların nereden atıldığını tam koordinatıyla gör.</h2>
+        <h2>Şutların nereden atıldığını gör.</h2>
         <p>
-          İster tek bir maç, ister belirli bir oyuncu, ister sahanın özel bir bölgesi:
-          Her pozisyon ligin resmi sisteminde kaydettiği gerçek koordinatlarla işlenir.
-          Yuvarlanmış bölgeler veya maç kağıdından türetilen varsayımlar değil.
+          Harita, ligin koordinat kaydettiği şutları gösterir. Bu örnekteki maç
+          arşivden alındı. 2022-23 sezonu herkese açık sunucuda sorgulanamıyor.
         </p>
 
         <div class="scoreline">
@@ -255,8 +253,8 @@
       <div class="claim-copy">
         <h2>Hangi beşlinin sahada gerçekten çalıştığını gör.</h2>
         <p>
-          Fenerbahçe'nin dört oyuncusu sabit. Sadece Birch yerine Baldwin girdiğinde,
-          sahadaki dengenin ve verimliliğin nasıl baştan aşağı değiştiğini izle.
+          Fenerbahçe'nin 2025-26 sezonundaki iki beşlisini karşılaştır.
+          Dört oyuncu aynı kalıp Birch yerine Baldwin girdiğinde verimlilik nasıl değişiyor?
         </p>
         <p class="figure-note figure-note-tight">
           Her istatistik arkasındaki toplam hücum sayısıyla birlikte sunulur; yetersiz veya yanıltıcı örneklemler gözden kaçmaz.
@@ -335,7 +333,7 @@
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
-          <p class="client-status client-status-verified">Doğrulandı: Ücretsiz planda dahi sorunsuz çalışıyor</p>
+          <p class="client-status client-status-verified">Claude özel bağlayıcısıyla denendi</p>
           <ol class="howto">
             <li>Claude menüsünden <b>Customize</b>, ardından <b>Connectors</b> bölümünü aç.</li>
             <li><b>+</b> butonuna tıkla, <b>Add custom connector</b> seçeneğini seç, yukarıdaki adresi yapıştır ve <b>Add</b> de.</li>
@@ -347,27 +345,23 @@
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-chatgpt" aria-labelledby="tab-chatgpt" hidden>
-          <p class="client-status client-status-review">Yalnızca ücretli planlarda; 2 Eylül 2026'dan beri ChatGPT uygulama dizininde onay bekliyor</p>
+          <p class="client-status client-status-review">Geliştirici moduyla özel bağlantı</p>
           <p class="client-note">
-            ChatGPT'de özel bağlayıcı ekleme özelliği Plus, Pro ve Business planlarında,
-            web arayüzünde ve Developer Mode açıkken kullanılabilir. Dizin onayı
-            tamamlandığında doğrudan adıyla aratarak ekleyebileceksin; o zamana kadar
-            izlenecek yol aşağıda (menü adları ChatGPT'nin orijinal arayüzündeki gibidir):
+            Hesabın ve çalışma alanın özel uygulama eklemeye izin veriyorsa
+            ChatGPT'yi tarayıcıda açıp aşağıdaki adımları izle.
           </p>
           <ol class="howto">
-            <li><b>Settings → Security and login</b> menüsüne gir ve <b>Developer mode</b>'u aç.</li>
-            <li><b>Settings → Plugins</b> (eski adıyla Connectors) bölümüne geçip <b>+</b> butonuna tıkla.</li>
+            <li>Ayarlardan <b>Developer mode</b> seçeneğini aç.</li>
+            <li>Ayarlardaki uygulamalar bölümünden özel uygulama eklemeyi seç.</li>
             <li>Adına <b>European Basketball Analytics</b> yaz, yukarıdaki adresi <b>Connection</b> alanına yapıştır ve <b>OAuth</b> seçeneğini işaretle.</li>
             <li>Açılan pencerede Google ile giriş yap; ardından sohbette bağlayıcıyı açarak kullanmaya başla.</li>
           </ol>
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-gemini" aria-labelledby="tab-gemini" hidden>
-          <p class="client-status client-status-verified">Gemini Spark ile doğrulandı — sohbette @ ile etiketleyin</p>
+          <p class="client-status client-status-verified">Gemini Spark ile denendi</p>
           <p class="client-note">
-            Özel bağlayıcı desteği şu anda Gemini Spark sürümünde (Google AI Pro veya
-            Ultra aboneliği olan kişisel hesaplarda) aktiftir. Standart ücretsiz Gemini
-            web/mobil uygulamasında henüz özel bağlayıcı desteği bulunmamaktadır.
+            Hesabında Spark için özel uygulama ekleme seçeneği varsa aşağıdaki adımları izle.
           </p>
           <ol class="howto">
             <li><b>Settings &amp; help → Connected apps → Custom apps for Spark → Add a custom app</b> yolunu izle.</li>
@@ -376,18 +370,13 @@
           </ol>
           <p class="howto-alt">Terminalde <b>Google Antigravity CLI (agy)</b> kullanıyorsan tek komutla ekleyebilirsin:</p>
 <pre class="howto-code"><code>agy mcp add euroleague https://euroleague-analytics-mcp.fly.dev/mcp</code></pre>
-          <p class="howto-alt">
-            Ücretsiz plandaysan en pratik alternatif Claude sekmesidir: Ücretsiz planda dahi
-            tek bir özel bağlayıcıyı dört tıkla ekleyebilirsin.
-          </p>
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-editor" aria-labelledby="tab-editor" hidden>
-          <p class="client-status client-status-expected">Resmi MCP standartlarına göre tam uyumludur; yerel ortamda da çalıştırılabilir</p>
+          <p class="client-status client-status-expected">OAuth ile Streamable HTTP bağlantısı</p>
           <p class="client-note">
-            Cursor, Codex, Windsurf, Zed, Continue.dev ve Goose gibi editör ve CLI araçları
-            uzak MCP sunucularını standart biçimde tanır. Tek yapman gereken ilgili aracın
-            yapılandırma dosyasına şu bloğu eklemek:
+            Yukarıdaki adresi istemcinin uzak MCP sunucusu ayarlarına gir.
+            Bu JSON örneği, <b>mcpServers</b> biçimini destekleyen istemciler içindir.
           </p>
 <pre class="howto-code"><code>{
   "mcpServers": {
@@ -404,8 +393,9 @@
       </div>
 
       <p class="connect-note">
-        Tamamen ücretsiz ve güvenli: Sadece veri okuyan 17 analitik araç sunar;
-        veritabanında hiçbir şeyi değiştirmez.
+        Sunucudaki 17 araç ücretsizdir ve yalnızca veri okur. Giriş için
+        istemcinin OAuth dönüş adresi onaylı olmalı. Sorun yaşarsan
+        <a class="quiet-link" href="../support.html">bağlantı kılavuzuna</a> bak.
         <a class="quiet-link" href="https://github.com/egemeny13/euroleague-analytics/blob/master/docs/CLIENT_COMPATIBILITY.md">Tüm istemcilerin uyumluluk tablosu</a>
       </p>
     </div>
@@ -420,8 +410,8 @@
           yetersiz verilere dayalı yanıltıcı istatistikleri elemek ve eksik olanı dürüstçe söyleyebilmektir.
         </p>
         <p class="figure-note">
-          Canlı sunucumuzla yapılmış üç gerçek oturum. Aşağıdaki tüm rakamlar,
-          analizler ve uyarılar doğrudan yapay zekânın kendi çıktısıdır.
+          Bu üç oturumda 2024-25 ve 2025-26 sezonları incelendi.
+          Rakamlar kayıt sırasındaki verileri yansıtıyor.
         </p>
       </div>
 
@@ -527,9 +517,8 @@
         <div class="deep-copy on-court">
           <h3>Neyi hesaplama dışı bıraktığını açıkça söyler.</h3>
           <p>
-            Veri tutarlılığı testlerimizi geçemeyen şüpheli maçlar varsayılan sonuçlara dahil edilmez;
-            asistan kaç maçın hangi gerekçeyle karantinaya alındığını açıkça belirtir. Veriler silinmez,
-            istersen dahil edilmesini talep edebilirsin; ancak bu şeffaflık sana sonradan değil, baştan söylenir.
+            Hücum ve beşli analizleri, tutarlılık testlerini geçemeyen maçları varsayılan
+            olarak dışarıda bırakır. Puan durumu bu maçların resmî skorlarını da içerir.
           </p>
         </div>
 
@@ -556,14 +545,13 @@
             <div class="reply is-shown">
               <p class="reply-line">Depomuzda iki sezondan toplam 732 maç yüklü ve veri tutarlılığı
               standartlarını karşılamayan 53 maç ayrı tutuluyor: 2024-25 sezonundan 22, 2025-26 sezonundan
-              31 maç. Örneğin bu sezon incelenen 402 maçın 371'i kusursuz durumda. Hariç tutulan 31 maçın
+              31 maç. 2025-26 sezonunda 402 maçın 371'i analize dahil. Bazı maçlar birden fazla
+              kontrolden geçemedi. Hariç tutulan 31 maçın
               17'si hücum sayımı tutarlılık testini geçemedi, 12'sinde resmi kayıtta sahada görünmeyen bir
               oyuncuya istatistik işlenmişti, 3 maç resmi maç kağıdıyla süre bazında uyuşmadı, 1 maçta ise
               çözülemeyen bir oyuncu değişikliği kaydı vardı.</p>
-              <p class="reply-line">Bu detayları sonradan araştırmam gerekmedi; gelen her veri yanıtı
-              bu şeffaflık metaverisini zaten içeriyor. Veride olası bir pürüz varsa sana belirtmeden
-              ezbere sayı veremem. Bu maçlar sistemden silinmiş değil; dilersen analize dahil etmemi
-              isteyebilirsin, ancak o zaman da bu uyarımı yinelerim.</p>
+              <p class="reply-line">İstersen bu maçları da analize katıp
+              sonucun nasıl değiştiğini gösterebilirim.</p>
               <p class="verdict">
                 <span class="figure">679</span> / 732 maç dahil edildi
                 <span class="qualifier">karantinaya alınan 53 maçın gerekçesi bellidir, gizlenmez</span>
@@ -582,11 +570,11 @@
       <dl class="facts">
         <div>
           <dt>732</dt>
-          <dd>maç yüklü; 2024-25 ve 2025-26 sezonlarından eksiksiz arşiv. 2026-27 maçları her gece otomatik eklenmeye devam eder.</dd>
+          <dd>maç 2024-25 ve 2025-26 sezonlarına ait. 2026-27 maçları için güncelleme her gece çalışacak şekilde ayarlandı.</dd>
         </div>
         <div>
           <dt>53</dt>
-          <dd>maç katı veri tutarlılığı testlerini geçemediği için karantinaya alındı; sen özellikle istemedikçe genel ortalamaları kirletmez.</dd>
+          <dd>maç bu iki sezonun beşli analizlerinde varsayılan olarak dışarıda kalır. Resmî skorlar puan durumuna yansır.</dd>
         </div>
         <div>
           <dt>17</dt>

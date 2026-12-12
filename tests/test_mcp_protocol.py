@@ -203,7 +203,16 @@ def test_non_object_arguments_returns_invalid_params_not_internal_error():
     assert reply is not None
     assert "error" in reply
     assert reply["error"]["code"] == -32602
-    assert "value" in reply["error"]["message"]
+    assert "JSON object" in reply["error"]["message"]
+
+
+def test_malformed_calls_never_invoke_a_tool_with_default_filters():
+    calls = []
+    tools = {"optional": Tool("optional", "Optional filters", {}, calls.append)}
+    for params in ({"name": []}, {"name": {}}, {"name": "optional", "arguments": ["team"]}):
+        reply = handle_message({"id": 1, "method": "tools/call", "params": params}, tools, IDENTITY)
+        assert reply["error"]["code"] == -32602
+    assert not calls
 
 
 def test_exception_outside_tool_handler_triggers_serve_catch_all():

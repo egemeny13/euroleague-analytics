@@ -403,6 +403,8 @@ def _cache_path(cache: ResponseCache, entry: ArchiveIndexEntry) -> Path:
         return cache.schedule_path(entry.season_code)
     if entry.endpoint == "Roster" and entry.gamecode is None:
         return cache.roster_path(entry.season_code)
+    if entry.endpoint == "GameStats" and entry.gamecode is not None:
+        return cache.game_stats_path(entry.season_code, entry.gamecode)
     if entry.endpoint == "SeasonTotalsPlayers" and entry.gamecode is None:
         return cache.season_totals_path(entry.season_code, "players")
     if entry.endpoint == "SeasonTotalsTeams" and entry.gamecode is None:
@@ -468,6 +470,10 @@ def _required_archive_entries(
         ("SeasonTotalsPlayers", None),
         ("SeasonTotalsTeams", None),
     }
+    # v2 player links can lag the three required game feeds. Restore any
+    # available bodies without making historical seasons require a backfill.
+    game_stats = [("GameStats", gamecode) for gamecode in played_gamecodes]
+    optional_identities.update(game_stats)
     extra = actual_identities - expected_identities - optional_identities
     duplicates = {
         identity
@@ -503,6 +509,7 @@ def _required_archive_entries(
     ordered_identities += [
         (endpoint, gamecode) for gamecode in played_gamecodes for endpoint in ENDPOINTS
     ]
+    ordered_identities.extend(game_stats)
     ordered = tuple(
         entries_by_identity[identity][0]
         for identity in ordered_identities
@@ -1061,11 +1068,16 @@ def _archived_response_paths(cache: ResponseCache, season_code: str) -> dict[str
     """
     season_root = cache.root / season_code
     paths: dict[str, Path] = {}
-    for name in ("schedule.json", "roster.json"):
+    for name in (
+        "schedule.json",
+        "roster.json",
+        "season_totals_players.json",
+        "season_totals_teams.json",
+    ):
         path = season_root / name
         if path.is_file():
             paths[name] = path
-    for endpoint in ENDPOINTS:
+    for endpoint in (*ENDPOINTS, "GameStats"):
         directory = season_root / endpoint
         if not directory.is_dir():
             continue

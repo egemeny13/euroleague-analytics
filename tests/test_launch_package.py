@@ -168,7 +168,8 @@ def test_chatgpt_submission_brand_is_independent_and_competition_descriptive() -
     assert app_info["subtitle"] == "European basketball analytics"
     assert len(app_info["subtitle"]) <= 30
     assert "EuroLeague" in app_info["description"]
-    assert "EuroCup" in app_info["description"]
+    assert "EuroCup" not in app_info["description"]
+    assert app_info["description"] in CHATGPT_SUBMISSION_RECORD.read_text(encoding="utf-8")
     assert "European Basketball Analytics" in landing
     assert "Independent analytics project." in landing
     disclaimer = "Not affiliated with or endorsed by Euroleague Basketball or its competitions."
@@ -447,6 +448,24 @@ def test_privacy_policy_accurately_discloses_durable_row_budget_and_providers() 
     assert not missing, f"privacy.html missing structured provider labels: {missing}"
 
 
+def test_site_separates_archived_examples_and_public_coverage() -> None:
+    """The demo game predates the public window. Standings still use flagged scores."""
+    import json
+
+    shots = json.loads((SITE_DIR / "data/shots.json").read_text(encoding="utf-8"))
+    assert shots["game"]["season"] == "E2022"
+    for page, archive, standings in (
+        (SITE_DIR / "index.html", "archived game", "standings"),
+        (TURKISH_PAGE, "ar\u015fivden", "puan durumu"),
+    ):
+        html = page.read_text(encoding="utf-8").lower()
+        assert archive in html.split('id="shots"')[1].split("</section>")[0]
+        assert standings in html.split('id="how"')[1].split("</section>")[0]
+        assert "oauth" in html.split('id="connect"')[1].split("</section>")[0]
+    landing = (SITE_DIR / "chatgpt/index.html").read_text(encoding="utf-8")
+    assert "EuroCup coverage" not in landing
+
+
 def test_verified_claims_consistency() -> None:
     """A figure quoted anywhere must be the verified one, and must not disagree.
 
@@ -466,10 +485,10 @@ def test_verified_claims_consistency() -> None:
 
     # (verified value, the pattern that would be a competing claim)
     verified = (
-        ("732", re.compile(r"7[0-9]{2} games", re.IGNORECASE)),
-        ("107,311", re.compile(r"10[0-9],[0-9]{3} possessions", re.IGNORECASE)),
-        ("41,524", re.compile(r"4[0-9],[0-9]{3} (?:verified )?coordinates", re.IGNORECASE)),
-        ("99.54%", re.compile(r"99\.[0-9]{1,2}%", re.IGNORECASE)),
+        ("732", re.compile(r"\b7[0-9]{2}\b games", re.IGNORECASE)),
+        ("107,311", re.compile(r"\b10[0-9],[0-9]{3}\b possessions", re.IGNORECASE)),
+        ("41,524", re.compile(r"\b4[0-9],[0-9]{3}\b (?:verified )?coordinates", re.IGNORECASE)),
+        ("99.54%", re.compile(r"\b99\.[0-9]{1,2}%", re.IGNORECASE)),
     )
 
     # The two documents whose job is to state the numbers still must state them.
@@ -479,7 +498,9 @@ def test_verified_claims_consistency() -> None:
 
     # The site may say as much or as little as the design calls for, but a
     # figure it does state has to be the verified one.
-    for value, competing in verified:
+    samples = ("730 games", "107,300 possessions", "41,520 verified coordinates", "99.4%")
+    for (value, competing), sample in zip(verified, samples, strict=True):
+        assert competing.search(sample), f"Guard missed a stale claim: {sample}"
         for match in competing.finditer(index_text):
             assert value in match.group(0), (
                 f"index.html quotes {match.group(0)!r}, which is not the verified {value}"
@@ -491,8 +512,8 @@ def test_verified_claims_consistency() -> None:
     )
 
 
-def test_public_launch_copy_does_not_claim_the_running_archive_is_complete() -> None:
-    """The historical chain is still running, so completion copy would be false."""
+def test_public_launch_copy_distinguishes_archived_and_loaded_seasons() -> None:
+    """Only the hot window is queryable through the public server."""
     # Archived is not loaded. E2007 to E2021 are in the immutable archive; the
     # warehouse a visitor queries holds E2024, E2025 and the filling E2026, and
     # copy that blurs the two promises data nobody can query.
@@ -501,7 +522,7 @@ def test_public_launch_copy_does_not_claim_the_running_archive_is_complete() -> 
         # measured as empty at every game endpoint. Twenty is the true figure,
         # and a public surface still saying 23 is selling four seasons that do
         # not exist upstream.
-        re.compile(r"23\s+seasons", re.IGNORECASE),
+        re.compile(r"\b23\s+seasons\b", re.IGNORECASE),
         # Archived is not loaded. E2007 to E2021 sit in the immutable archive;
         # the warehouse a visitor queries holds E2024, E2025 and the filling
         # E2026, and copy that blurs the two promises data nobody can query.
@@ -515,6 +536,7 @@ def test_public_launch_copy_does_not_claim_the_running_archive_is_complete() -> 
     # disclosure now would require the page to describe something that is over,
     # so the requirement is dropped and only the overclaim check below stays.
 
+    assert forbidden[0].search("23 seasons")
     for path in OVERCLAIM_SURFACES:
         text = path.read_text(encoding="utf-8")
         for pattern in forbidden:

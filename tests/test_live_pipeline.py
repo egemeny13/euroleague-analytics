@@ -356,6 +356,39 @@ def test_a_new_live_game_consumes_points_before_its_source_marker_can_advance(
 # ---------------------------------------------------------------------------
 
 
+def test_live_snapshot_archives_new_game_stats_before_cleanup(monkeypatch, tmp_path):
+    import importlib.util
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from euroleague.cache import ResponseCache
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "live_pipeline.py"
+    spec = importlib.util.spec_from_file_location("live_entry", path)
+    entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entry)
+    body = b'{"players":[]}'
+    archived = []
+    connection, storage = object(), object()
+
+    def fake_get(session, url, *, timeout):
+        assert session.headers["Accept"] == "application/json"
+        return SimpleNamespace(status_code=200, content=body)
+
+    def load(conn, cache, season, *, game_stats_fetcher):
+        game_stats_fetcher.fetch_game_stats(season, 7)
+        assert cache.game_stats_path(season, 7).read_bytes() == body
+        assert archived == [(conn, storage, "GameStats", season, 7, body)]
+
+    def archive(conn, store, obs):
+        archived.append((conn, store, obs.endpoint, obs.season_code, obs.gamecode, obs.body))
+
+    monkeypatch.setattr(entry.requests.Session, "get", fake_get)
+    monkeypatch.setattr(entry, "archive_successful_observation", archive)
+    monkeypatch.setattr(entry, "run_live_pipeline", load)
+    entry._load_snapshot(connection, storage, ResponseCache(tmp_path), "E2026")
+
+
 def test_link_new_person_games_fetches_caches_builds_and_loads_links(monkeypatch, tmp_path) -> None:
     """Break caught: newly loaded E2026 games never populate person_game_link."""
     import shutil

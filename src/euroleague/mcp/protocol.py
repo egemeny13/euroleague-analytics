@@ -130,6 +130,8 @@ def handle_message(
     if method == "tools/call":
         params = _normalize_params(message.get("params"))
         name = params.get("name")
+        if not isinstance(name, str):
+            return _error(request_id, INVALID_PARAMS, "Pass a string tool name from tools/list.")
         tool = tools.get(name)
         if tool is None:
             available = ", ".join(sorted(tools)) or "none"
@@ -139,7 +141,9 @@ def handle_message(
                 f"Unknown tool {name!r}. Available tools: {available}.",
             )
 
-        arguments = _normalize_params(params.get("arguments"))
+        arguments = params.get("arguments", {})
+        if not isinstance(arguments, dict):
+            return _error(request_id, INVALID_PARAMS, "Pass tool arguments as a JSON object.")
         missing = _missing_required(tool.input_schema, arguments)
         if missing:
             return _error(

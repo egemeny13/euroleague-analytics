@@ -159,8 +159,8 @@
           </div>
         </figure>
         <figcaption class="demo-caption on-court" id="demo-caption">
-          A recorded answer from the warehouse. Works the same in any assistant
-          that speaks MCP.
+          Recorded example from the warehouse. Ask your assistant to check
+          the latest coverage before comparing seasons.
         </figcaption>
       </div>
     </div>
@@ -183,8 +183,8 @@
       <div class="claim-copy">
         <h2>Ask where the shots came from.</h2>
         <p>
-          Any game, any player, any stretch of the floor — the coordinate the
-          league recorded, not a zone and not a guess from a box score.
+          See where each shot was taken when the league supplies coordinates.
+          This chart uses an archived game outside the public server’s season range.
         </p>
 
         <div class="scoreline">
@@ -259,8 +259,8 @@
       <div class="claim-copy">
         <h2>Ask which five actually work together.</h2>
         <p>
-          Four Fenerbahce players stay. Swap Birch for Baldwin, and the team
-          turns over.
+          Compare two Fenerbahçe lineups from 2025-26. Four players stay
+          on the floor and Baldwin takes Birch’s place.
         </p>
         <p class="figure-note figure-note-tight">
           Every answer shows the possessions behind it, so a small sample
@@ -342,7 +342,7 @@
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
-          <p class="client-status client-status-verified">Verified — connected and answering, on the free plan too</p>
+          <p class="client-status client-status-verified">Tested with a Claude custom connector</p>
           <ol class="howto">
             <li>Open <b>Customize</b>, then <b>Connectors</b>.</li>
             <li>Click <b>+</b>, choose <b>Add custom connector</b>, paste the address above, click <b>Add</b>.</li>
@@ -354,26 +354,23 @@
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-chatgpt" aria-labelledby="tab-chatgpt" hidden>
-          <p class="client-status client-status-review">Paid plans only, and in review for the ChatGPT app directory since 2 September 2026</p>
+          <p class="client-status client-status-review">Custom connection with Developer mode</p>
           <p class="client-note">
-            ChatGPT adds custom connectors on Plus, Pro and Business, on the
-            web, with Developer mode switched on. When the directory listing is
-            approved you will add it by name; until then, this is the way.
+            Check whether your account and workspace allow custom apps.
+            If available, use ChatGPT on the web to set up the connection.
           </p>
           <ol class="howto">
-            <li>Open <b>Settings → Security and login</b> and switch on <b>Developer mode</b>.</li>
-            <li>Go to <b>Settings → Plugins</b> (this section was called Connectors until mid-2026), then <b>+</b>.</li>
+            <li>Enable <b>Developer mode</b> in settings.</li>
+            <li>Open the apps section in settings and choose to add a custom app.</li>
             <li>Name it <b>European Basketball Analytics</b>, paste the address above under <b>Connection</b>, and pick <b>OAuth</b>.</li>
             <li>Sign in with Google when ChatGPT opens the sign-in window, then turn the connector on in a chat.</li>
           </ol>
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-gemini" aria-labelledby="tab-gemini" hidden>
-          <p class="client-status client-status-verified">Verified with Gemini Spark — tag with @ in any chat</p>
+          <p class="client-status client-status-verified">Tested with Gemini Spark</p>
           <p class="client-note">
-            Custom connectors work in Gemini Spark (Google AI Pro or Ultra,
-            personal account, 18+). The free consumer Gemini app does not
-            support custom connectors yet.
+            If your account offers custom apps for Spark, follow these steps.
           </p>
           <ol class="howto">
             <li>Open <b>Settings &amp; help → Connected apps → Custom apps for Spark → Add a custom app</b>.</li>
@@ -382,18 +379,13 @@
           </ol>
           <p class="howto-alt">In the terminal with <b>Google Antigravity CLI (agy)</b> instead:</p>
 <pre class="howto-code"><code>agy mcp add euroleague https://euroleague-analytics-mcp.fly.dev/mcp</code></pre>
-          <p class="howto-alt">
-            If you are on the free plan, the shortest path is the Claude tab:
-            it takes one custom connector for free, and it is four clicks.
-          </p>
         </div>
 
         <div class="client-panel" role="tabpanel" id="panel-editor" aria-labelledby="tab-editor" hidden>
-          <p class="client-status client-status-expected">Expected from each client's published MCP specification — not yet run here</p>
+          <p class="client-status client-status-expected">Streamable HTTP with OAuth</p>
           <p class="client-note">
-            Cursor, Codex, Windsurf, Zed, Continue.dev and Goose all take a
-            remote MCP server the same way. One block in that client's own
-            configuration file:
+            Use the address above in your client’s remote MCP settings.
+            This JSON example is for clients that accept an <b>mcpServers</b> object.
           </p>
 <pre class="howto-code"><code>{
   "mcpServers": {
@@ -410,8 +402,9 @@
       </div>
 
       <p class="connect-note">
-        Free to use. Read-only: 17 tools that answer questions and none that
-        change anything.
+        The server offers 17 read-only tools for free. Sign-in requires an
+        approved OAuth callback URL. If sign-in fails, see the
+        <a class="quiet-link" href="support.html">connection guide</a>.
         <a class="quiet-link" href="https://github.com/egemeny13/euroleague-analytics/blob/master/docs/CLIENT_COMPATIBILITY.md">The full compatibility matrix</a>
       </p>
     </div>
@@ -426,8 +419,8 @@
           weak answer, and naming what was left out.
         </p>
         <p class="figure-note">
-          Three real sessions against the running server. Every figure and
-          caveat below came back from it.
+          Three recorded sessions covering 2024-25 and 2025-26.
+          The figures reflect the data available at the time of recording.
         </p>
       </div>
 
@@ -535,10 +528,8 @@
         <div class="deep-copy on-court">
           <h3>It tells you what it left out.</h3>
           <p>
-            Games that fail a validation invariant are held back from every
-            answer, and the response says how many and why. Nothing is deleted
-            and you can ask for them — but you are told before you quote a
-            number, not after.
+            Possession and lineup analyses exclude flagged games by default.
+            Standings include official scores from those games.
           </p>
         </div>
 
@@ -564,16 +555,14 @@
             </p>
 
             <div class="reply is-shown">
-              <p class="reply-line">732 games are loaded across two seasons and 53 of them
-              are held back: 22 in 2024-25 and 31 in 2025-26. Take this season — 371 of 402
-              are used. Seventeen of the 31 failed the possession gate, twelve had a
+              <p class="reply-line">Of 732 games, this analysis excludes 22 in 2024-25
+              and 31 in 2025-26. That leaves 371 of 402 in 2025-26.
+              Some games failed multiple checks. Seventeen of the 31 failed the possession gate, twelve had a
               statistical event attributed to a player believed to be off court, three
               disagreed with the official box score on minutes, and one had a substitution
               state I could not resolve.</p>
-              <p class="reply-line">I did not have to go looking for that. Every answer
-              carries it, so I cannot quote you a number without being told what is missing
-              from it. The games are not deleted and you can ask me to include them — but
-              then I would say so.</p>
+              <p class="reply-line">I can include the flagged games on request
+              and show you how that changes the result.</p>
               <p class="verdict">
                 <span class="figure">679</span> of 732 games used
                 <span class="qualifier">and the 53 left out are named, not hidden</span>
@@ -592,13 +581,13 @@
       <dl class="facts">
         <div>
           <dt>732</dt>
-          <dd>games loaded, across 2024-25 and 2025-26, with 2026-27 filling
-              nightly</dd>
+          <dd>games in 2024-25 and 2025-26 combined. The 2026-27 season
+              has a separate nightly update.</dd>
         </div>
         <div>
           <dt>53</dt>
-          <dd>games held back because they failed a validation check, and left
-              out of every answer unless you ask for them</dd>
+          <dd>games from those two seasons excluded by default from lineup
+              analysis. Official scores still count in the standings.</dd>
         </div>
         <div>
           <dt>17</dt>

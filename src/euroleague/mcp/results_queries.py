@@ -208,31 +208,18 @@ def get_game_log(cursor: Cursor, arguments: dict[str, Any]) -> dict[str, Any]:
         )
     cursor.execute(f"select count(*) as total from {source_view} where {where}", tuple(params))
     total = _rows(cursor)[0]["total"]
+    # The filtered rows are already ordered newest first. Intersect the page
+    # with the first last_n matches without ranking and counting them again.
+    page_size = limit
     if last_n is not None:
-        # The row_number is computed after all caller filters, before page slicing.
-        cursor.execute(
-            f"with filtered as (select *, row_number() over (order by game_date desc, "
-            f"game_datetime desc, gamecode desc) as recency from {source_view} where {where}) "
-            f"select count(*) as total from filtered where recency <= %s",
-            (*params, last_n),
-        )
-        total = _rows(cursor)[0]["total"]
-        query_params: tuple[Any, ...] = (*params, last_n, limit, offset)
-        query = (
-            f"with filtered as (select *, row_number() over (order by game_date desc, "
-            f"game_datetime desc, gamecode desc) as recency from {source_view} where {where}) "
-            f"select {common_select}{identity_select}{minute_select}{stats_select}"
-            f"excluded_by_default, quarantine_reasons from filtered where recency <= %s "
-            f"order by game_datetime desc, gamecode desc limit %s offset %s"
-        )
-    else:
-        query_params = (*params, limit, offset)
-        query = (
-            f"select {common_select}{identity_select}{minute_select}{stats_select}"
-            f"excluded_by_default, quarantine_reasons from {source_view} where {where} "
-            "order by game_datetime desc, gamecode desc limit %s offset %s"
-        )
-    cursor.execute(query, query_params)
+        total = min(total, last_n)
+        page_size = min(limit, max(0, last_n - offset))
+    cursor.execute(
+        f"select {common_select}{identity_select}{minute_select}{stats_select}"
+        f"excluded_by_default, quarantine_reasons from {source_view} where {where} "
+        "order by game_datetime desc, gamecode desc limit %s offset %s",
+        (*params, page_size, offset),
+    )
     rows = _rows(cursor)
     return build_response(
         rows=rows,

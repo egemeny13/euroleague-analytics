@@ -61,7 +61,7 @@ def build_tool_registry(
 
 
 def main() -> int:
-    """Load settings, assemble the ten tools, and serve JSON-RPC until EOF."""
+    """Load settings, assemble the tool registry, and serve JSON-RPC until EOF."""
     try:
         settings = DatabaseSettings.from_env()
     except ValueError as failure:

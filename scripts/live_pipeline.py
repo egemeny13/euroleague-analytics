@@ -23,14 +23,19 @@ import tempfile
 from pathlib import Path
 
 import psycopg
+import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from euroleague.archive import SupabaseStorage, restore_current_season_cache
+from euroleague.archive import (
+    SupabaseStorage,
+    archive_successful_observation,
+    restore_current_season_cache,
+)
 from euroleague.cache import ResponseCache
 from euroleague.config import DatabaseSettings, live_runtime_settings
-from euroleague.fetch import DEFAULT_CACHE_ROOT, validate_season_code
-from euroleague.live import run_live_pipeline
+from euroleague.fetch import DEFAULT_CACHE_ROOT, ArchiveFetcher, validate_season_code
+from euroleague.live import LIVE_GAME_STATS_USER_AGENT, run_live_pipeline
 from euroleague.step_summary import append_step_summary, format_live_pipeline_summary
 from euroleague.storage_watch import (
     format_storage_summary,
@@ -39,6 +44,22 @@ from euroleague.storage_watch import (
 )
 
 SUPPORTED_LIVE_SEASONS = ("E2026", "SC2026")
+
+
+def _load_snapshot(connection, storage, cache: ResponseCache, season_code: str):
+    """Keep newly fetched v2 bodies beyond the lifetime of the private snapshot."""
+    with requests.Session() as session:
+        session.headers.update(
+            {"User-Agent": LIVE_GAME_STATS_USER_AGENT, "Accept": "application/json"}
+        )
+        fetcher = ArchiveFetcher(
+            transport=session,
+            cache_root=cache.root,
+            successful_observation=lambda observation: archive_successful_observation(
+                connection, storage, observation
+            ),
+        )
+        return run_live_pipeline(connection, cache, season_code, game_stats_fetcher=fetcher)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -124,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
                         snapshot_cache=snapshot,
                     )
                     consumer_cache = cache if restored.bootstrap_required else snapshot
-                    summary = run_live_pipeline(connection, consumer_cache, season_code)
+                    summary = _load_snapshot(connection, storage, consumer_cache, season_code)
             else:
                 summary = run_live_pipeline(connection, cache, season_code)
 

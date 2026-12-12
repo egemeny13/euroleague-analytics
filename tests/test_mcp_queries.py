@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 
@@ -466,6 +467,7 @@ class _SqliteCursorAdapter:
             .replace("ILIKE", "LIKE")
             .replace(" as materialized", " as")
             .replace("nulls last", "")
+            .replace("array_agg(", "json_group_array(")
         )
         if "string_agg(" in sqlite_sql:
             sqlite_sql = re.sub(
@@ -506,6 +508,15 @@ class _SqliteCursorAdapter:
         self.cursor.execute(sqlite_sql, actual_params)
         self.description = self.cursor.description
         self._rows = self.cursor.fetchall()
+        if "array_agg(" in sql:
+            # psycopg returns text[] as a list; SQLite returns JSON text.
+            self._rows = [
+                tuple(
+                    json.loads(value) if column[0] == "team_codes" else value
+                    for column, value in zip(self.description, row, strict=True)
+                )
+                for row in self._rows
+            ]
 
     def fetchall(self) -> list[tuple]:
         return list(self._rows)
@@ -734,6 +745,40 @@ def test_play_by_play_orders_by_ingest_index_and_nothing_else():
     assert "order by ingest_index" in statement
     assert "markertime" not in statement.split("order by")[1]
     assert "numberofplay" not in statement
+
+
+def test_player_stats_only_name_a_single_club_when_it_owns_the_whole_line():
+    conn = sqlite3.connect(":memory:")
+    conn.executescript(
+        """
+        create table raw_game (season_code text, gamecode integer);
+        insert into raw_game values ('E2024', 1);
+        create table team_season (season_code text, team_code text, display_name text);
+        insert into team_season values ('E2024', 'PAN', 'Panathinaikos');
+        create table appearances (team_code text, points int, seconds_official int,
+                                  excluded_by_default int);
+        insert into appearances values
+            ('PAN', 6, 60, 0), ('MIL', 10, 60, 0), ('PAN', 8, 60, 0),
+            ('BAR', 0, 0, 0), ('ZAL', 12, 60, 1);
+        create view v_player_game as
+            select *, 'E2024' as season_code, 'P001' as player_id, 'Player' as player_name,
+                   60 as seconds_corrected, 0 as total_rebounds, 0 as assists, 0 as steals,
+                   0 as turnovers, 0 as valuation, 3 as field_goals_made,
+                   0 as three_pointers_made, 4 as field_goals_attempted, 70 as team_possessions
+            from appearances;
+        """
+    )
+    cursor = _SqliteCursorAdapter(conn)
+    combined = get_player_stats(cursor, {"season": "E2024"})
+    assert combined["total_available"] == 1
+    row = combined["rows"][0]
+    assert (row["games"], row["points"]) == (3, 24)
+    assert row["team_code"] is None
+    assert row["team_codes"] == ["MIL", "PAN"]
+
+    club = get_player_stats(cursor, {"season": "E2024", "team": "PAN"})["rows"][0]
+    assert (club["team_code"], club["games"], club["points"]) == ("PAN", 2, 14)
+    assert club["team_codes"] == ["PAN"]
 
 
 def test_player_stats_pagination_reports_exact_totals_across_all_page_ranges():

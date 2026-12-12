@@ -112,6 +112,8 @@ def games_due_for_recheck(
 ) -> list[SettlementDue]:
     """Ask the archive which played games owe a settlement reading.
 
+    Only observations of the settlement feeds count. A later GameStats
+    backfill must never satisfy a checkpoint for the play-by-play data.
     One row per game, from the fetch observations already recorded. Ordered by
     the oldest first fetch, so a backlog drains in the order the games were
     played rather than in whatever order the planner returns.
@@ -131,10 +133,11 @@ def games_due_for_recheck(
               on observation.response_id = response.response_id
             where response.season_code = %s
               and response.gamecode is not null
+              and response.endpoint in (%s, %s, %s)
             group by response.gamecode
             order by min(observation.fetched_at), response.gamecode
             """,
-            (season_code,),
+            (season_code, *RECHECK_ENDPOINTS),
         )
         rows = cursor.fetchall()
 

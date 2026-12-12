@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Website](https://img.shields.io/badge/Website-euroleague.egemenyucelen.me-blue)](https://euroleague.egemenyucelen.me)
 
-A validated data warehouse and [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for EuroLeague and EuroCup basketball, exposing precision play-by-play possessions, lineup on/off splits, four factors, and court shot charts directly to AI language models.
+A EuroLeague basketball data warehouse and [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server for play-by-play possessions, lineup on/off splits, four factors and shot charts. Call `el_describe_warehouse` to check loaded seasons and exclusions. The schema supports EuroCup, but the hosted service does not promise EuroCup data.
 
 The deployable website lives in this repository under `site/`.
 
@@ -25,16 +25,16 @@ The value of this project lives entirely in its **precision derived layer**:
 
 ## 2. Verified Data Integrity & Invariants
 
-Every number published by this warehouse is mechanically verified against official box scores and strict invariants before shipping:
+These measurements describe the indicated seasons. The nightly E2026 job runs separately. Check its [latest result](https://github.com/egemeny13/euroleague-analytics/actions/workflows/e2026-live.yml) and the games available through the MCP before relying on a recent result.
 
 | Metric / Dimension | Verified Value | Ground Truth & Evidence |
 |---|---|---|
-| **Loaded Public Games** | **732 games** | Complete E2024 (330) &bull; E2025 (402), plus E2026 loading nightly |
+| **Completed seasons** | **732 games** | E2024 (330) and E2025 (402), excluding the ongoing E2026 season |
 | **Reconstructed Possessions** | **107,311** | 47,829 in E2024 &bull; 59,482 in E2025 |
 | **Court Shot Coordinates** | **41,524 verified** | E2024 field goals with real half-court coordinates |
 | **Score Reconciliation** | **100.0%** | 0 point discrepancies across all 732 games |
 | **Player Minutes Precision** | **99.54%** | Exact second match against official box scores (measured on E2024) |
-| **Historical Archive** | **E2007–E2026 complete** | Immutable, checksummed cold archive of all 20 API-served seasons; every completed season passed a byte-for-byte restore gate (archived, not loaded in the public warehouse) |
+| **Archive range** | **E2007–E2026** | Immutable, checksummed responses. E2026 is ongoing. E2007–E2023 are available only in the archive on the hosted system. |
 | **Dual-Path Evaluations** | **10 / 10 passed** | Verified via SQL and live MCP tool calls |
 
 ---

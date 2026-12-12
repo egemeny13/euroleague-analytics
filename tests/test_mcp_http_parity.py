@@ -21,12 +21,12 @@ from euroleague.mcp.http_app import (
 )
 from euroleague.mcp.tools import TOOL_NAMES, build_registry
 
-# Updated 2026-12-11: added CMT2 (Decision 94) to el_get_fouls schema and description.
-EXPECTED_TOOL_LIST_FINGERPRINT = "cb0b32a58bce16c0893e55b316ed71d696bcca69e6c710462faddd11fbf3f0df"
+# Updated 2026-12-12: explain multi-club totals in el_get_player_stats (Decision 96).
+EXPECTED_TOOL_LIST_FINGERPRINT = "c0c8c5b3c979a7a659582363b3aaaca363e2396789b3049d75e38f50bb71ddf2"
 
 
 def _registry() -> dict:
-    """The real ten tools, bound to a runner that is never called."""
+    """The real registry, bound to a runner that is never called."""
 
     def runner(query: Any, arguments: dict[str, Any]) -> dict[str, Any]:
         raise AssertionError("no test in this module should reach the database")

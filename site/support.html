@@ -47,7 +47,7 @@
     <article class="doc-inner page-content on-court">
       <h1>Support &amp; Connection Guide</h1>
       <div class="page-meta">
-        <span>Last Updated: December 11, 2026</span>
+        <span>Last Updated: December 12, 2026</span>
         <span aria-hidden="true">&bull;</span>
         <span>EuroLeague Analytics Documentation</span>
       </div>
@@ -60,7 +60,7 @@
 
       <h3>Hosted Cloud Server (Recommended)</h3>
       <p>
-        Add the hosted server as a custom connector — works on Claude web, Claude Desktop, and mobile, including on the free plan:
+        If your Claude account supports custom connectors, follow these steps.
       </p>
       <ol>
         <li>Open <strong>Customize</strong>, then <strong>Connectors</strong>.</li>
@@ -73,7 +73,9 @@
 
       <h3>Local Server via stdio (Developers)</h3>
       <p>
-        If you have cloned the repository and configured a local <code>.env</code> with your PostgreSQL connection, add the local stdio server to your Claude Desktop configuration file:
+        Use Python 3.14 or newer with the project dependencies installed and a populated PostgreSQL warehouse.
+        Set <code>DATABASE_URL</code> in the repository’s <code>.env</code> to a read-only connection.
+        Replace the interpreter and script paths below with your own in the Claude Desktop configuration file.
       </p>
       <ul>
         <li><strong>macOS:</strong> <code>~/Library/Application Support/Claude/claude_desktop_config.json</code></li>
@@ -82,7 +84,7 @@
       <pre><code>{
   "mcpServers": {
     "euroleague-local": {
-      "command": "python",
+      "command": "/path/to/venv/bin/python",
       "args": ["/path/to/euroleague-analytics/scripts/mcp_server.py"]
     }
   }
@@ -97,7 +99,7 @@
         <li><strong>Transport:</strong> Streamable HTTP with OAuth 2.0 discovery</li>
       </ul>
       <p>
-        For editors and CLIs that use a JSON MCP configuration (Cursor, Codex, Windsurf, Zed, Continue.dev, Goose):
+        Configuration formats vary. Use this example only if your client accepts a JSON <code>mcpServers</code> object.
       </p>
       <pre><code>{
   "mcpServers": {
@@ -135,7 +137,10 @@
 
       <h3>What loaded seasons are currently available?</h3>
       <p>
-        The public warehouse contains complete regular season and playoff data for <strong>E2024</strong> (330 games) and <strong>E2025</strong> (402 games), plus live <strong>E2026</strong> (2026&ndash;27) games updating nightly.
+        Season codes use the starting year. <strong>E2024</strong> covers 2024&ndash;25 (330 games)
+        and <strong>E2025</strong> covers 2025&ndash;26 (402 games).
+        <strong>E2026</strong> (2026&ndash;27) has a nightly update schedule.
+        Ask <code>el_describe_warehouse</code> for current game counts and exclusions.
       </p>
 
       <h3>Why do responses declare "corrected" vs "raw" minutes?</h3>
@@ -145,11 +150,14 @@
 
       <h3>What is a "quarantined" game?</h3>
       <p>
-        When source play-by-play events contain unresolvable recording errors (such as missing possession-ending events that exceed our conservative 2-possession tolerance), those games are flagged in <code>game_quality</code> and excluded from default aggregations. They can still be queried by passing <code>include_quarantined=True</code>.
+        Games that fail validation are excluded by default from possession and lineup analysis.
+        Tools that support <code>include_quarantined</code> can include those games when it is set to <code>true</code>.
+        Standings always include their official scores.
       </p>
 
       <h2>5. Troubleshooting</h2>
       <ul>
+        <li><strong>OAuth callback mismatch</strong> — Hosted sign-in requires an approved callback URL. A client that generates a different address for each account or local port may fail even after registration. Try a client with a supported callback or use local stdio with your own warehouse. When reporting a problem, share the client name and error message only. Keep sign-in URLs and tokens private.</li>
         <li><strong>Server returns 401 Unauthorized:</strong> Ensure your OAuth client token has not expired and reconnect the connector so your client refreshes its token.</li>
         <li><strong>Connection timeout:</strong> Hosted instances suspend when idle and wake up automatically on demand; the first request after idle time may take a few seconds.</li>
         <li><strong>Query returns empty result:</strong> Verify season codes (e.g. <code>E2024</code>, <code>E2025</code>, <code>E2026</code>) and 3-letter team codes (e.g. <code>IST</code> for Anadolu Efes, <code>ULK</code> for Fenerbahce, <code>MAD</code> for Real Madrid, <code>PAN</code> for Panathinaikos). Use <code>el_find_games</code> to inspect codes.</li>
