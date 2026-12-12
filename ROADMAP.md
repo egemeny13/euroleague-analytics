@@ -11,10 +11,10 @@ delete it and, if it changed what the system does, record it in `DECISIONS.md`.
 
 ---
 
-## Current state — 2026-10-06
+## Current state — 2026-12-12
 
 - **MCP server:** 17 read-only `el_` tools in the repository (Decision 93;
-  list in `docs/SCOPE.md`); the hosted release still has fourteen pending approval.
+  list in `docs/SCOPE.md`). Verify the hosted registry with an authenticated client.
   The original surface is served over stdio and hosted
   StreamableHTTP on Fly (`euroleague-analytics-mcp`), OAuth through Auth0,
   open to public sign-in since 2026-09-02.
@@ -44,7 +44,8 @@ passed; official-score/log and shot populations reconciled over complete seasons
 Independent-review AS/and-one repairs pass real-game regressions and a full
 732-game source walk; ambiguous annotations are disclosed rather than dropped.
 The same independent reviewer confirmed both P1 repairs and found no new
-verified defect. Open: approve/apply migrations 0030-0032, then release the branch.
+verified defect. PR #119 merged and migrations 0030–0032 were applied on
+2026-12-11 according to `migrations/README.md`.
 Historical E2024/E2025 progress remains blocked on a truthful successful-load
 timestamp: preflight found no historical application records. The backfill was
 rehearsed with synthetic recorded loads; production dates were not fabricated.
@@ -61,9 +62,13 @@ rehearsed with synthetic recorded loads; production dates were not fabricated.
    - **Cost meanwhile.** The machine runs always-on, about $2 a month.
    - **How to check.** Read the event log with `python scripts/fly_read.py`.
 2. **E2026 foul codes (Decisions 88, 94).** Re-measure the four new codes as
-   games arrive; `CMT2` rests on one case (game 52). `v_foul_event` and the MCP
-   fouls tool do not count `CMT2` yet; that needs a migration and the owner's
-   apply approval. An unknown code stops the rebuild by design.
+   games arrive. `CMT2` rests on one case (game 52). Migration 0033 was applied
+   on 2026-12-11 and the MCP now reports `technical_2`. An unknown code stops
+   the rebuild by design.
+3. **Live archive recovery.** [Run 48864720721](https://github.com/egemeny13/euroleague-analytics/actions/runs/48864720721)
+   failed to restore E2026 after the GameStats backfill. After release, verify
+   both fetch and load, the latest played game, and skipped player links.
+   Games already loaded with missing links require separate reconciliation.
 
 ### Owner decisions waiting
 

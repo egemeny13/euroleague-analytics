@@ -24,7 +24,7 @@ manifest schema.
 * **App Display Name:** `European Basketball Analytics`
 * **Subtitle:** `European basketball analytics` (29 characters, within the 30-character limit)
 * **Category:** `ENTERTAINMENT`
-* **Description:** *"Explore European professional basketball analytics, including EuroLeague and EuroCup coverage, with exact possession counts, four factors, five-man lineup on/off ratings, and court shot charts."*
+* **Description:** *"Explore EuroLeague basketball with play-by-play possession counts, four factors, five-man lineup ratings and shot charts. Ask which seasons are available before comparing teams."*
 * **Website URL:** `https://euroleague.egemenyucelen.me/chatgpt/`
 * **Support / Terms URL:** `https://euroleague.egemenyucelen.me/support.html`
 * **Privacy Policy URL:** `https://euroleague.egemenyucelen.me/privacy.html`
