@@ -76,6 +76,8 @@ from euroleague.person_game_link import (
     game_players_from_boxscore,
     incomplete_boxscore_players,
     load_person_game_links,
+    restore_person_game_links,
+    set_aside_person_game_links,
 )
 from euroleague.roster import load_cached_roster
 from euroleague.source_state import (
@@ -306,11 +308,18 @@ def rebuild_revised_game(
         # cascade; it stays because `delete_derived_game_rows` has its own
         # load-bearing order among the derived tables, and because every count
         # in this transaction is meant to be explicit rather than a side effect.
+        #
+        # Person links go before the box score rows they point at and come back
+        # after the new ones are stored. Without this the foreign key refuses
+        # the delete, which is what stopped every rebuild from 2026-12-15 on,
+        # once the E2026 games had links.
         delete_derived_game_rows(cursor, season_code, gamecode)
         delete_raw_shot_rows(cursor, season_code, gamecode)
+        set_aside_person_game_links(cursor, season_code, gamecode)
         delete_raw_game_rows(cursor, season_code, gamecode)
 
         insert_staged_raw_game_rows(cursor)
+        restore_person_game_links(cursor)
         insert_staged_raw_shot_rows(cursor)
         insert_staged_dimension_rows(cursor)
         insert_staged_derived_game_rows(cursor)

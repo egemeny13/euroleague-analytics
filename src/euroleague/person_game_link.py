@@ -476,6 +476,42 @@ _LINK_COLUMNS = (
 )
 
 
+def set_aside_person_game_links(cursor: Any, season_code: str, gamecode: int) -> None:
+    """Take one game's links out of the way of a rebuild, keeping a copy.
+
+    `person_game_link_player_fkey` points at `raw_boxscore_player`, on purpose
+    without a cascade: a link may only exist beside a box score row. A Decision 7
+    rebuild deletes and re-inserts those box score rows, so PostgreSQL refuses the
+    delete while links still point at them. The caller owns the transaction, and
+    `restore_person_game_links` puts the copy back once the new rows are stored.
+    """
+    params = (season_code, gamecode)
+    cursor.execute(
+        "CREATE TEMP TABLE kept_person_game_link ON COMMIT DROP AS "
+        "SELECT * FROM person_game_link WHERE season_code = %s AND gamecode = %s",
+        params,
+    )
+    cursor.execute("DELETE FROM person_game_link WHERE season_code = %s AND gamecode = %s", params)
+
+
+def restore_person_game_links(cursor: Any) -> None:
+    """Put the set-aside links back for every player the revised box score still lists.
+
+    A revised body corrects a game's numbers; it does not change who the people
+    are, so the pairing stands and `line_signature` stays what the column says it
+    is: the line that paired the two records. A player the revised box score no
+    longer lists loses the link, because Decision 24 allows no link without a box
+    score row. A player it newly lists has no link until the backfill runs.
+    """
+    columns = ", ".join(_LINK_COLUMNS)
+    kept_columns = ", ".join(f"kept.{column}" for column in _LINK_COLUMNS)
+    cursor.execute(
+        f"INSERT INTO person_game_link ({columns}) SELECT {kept_columns} "
+        "FROM kept_person_game_link AS kept "
+        "JOIN raw_boxscore_player AS stored USING (season_code, gamecode, player_id)"
+    )
+
+
 def load_person_game_links(connection: Any, results: list[PersonGameLinkResult]) -> dict[str, int]:
     """Atomically replace the links for exactly the games in `results`.
 
