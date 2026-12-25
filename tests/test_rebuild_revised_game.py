@@ -95,6 +95,7 @@ DELETED_TABLES = {
     "player_game_minutes",
     "game_quality",
     "lineup_stint",
+    "person_game_link",
     "raw_boxscore_player",
     "raw_boxscore_team",
     "raw_game",
@@ -184,6 +185,39 @@ def test_every_delete_names_the_rebuilt_season_and_gamecode_only(
             assert "candidate_old_" in query
         else:
             assert params == (SEASON, REBUILT_GAME), f"unscoped delete: {query!r} {params!r}"
+
+
+def test_person_links_step_aside_for_the_box_score_rows_and_come_back(
+    loader_connection, live_cache, fixture_games_root
+) -> None:
+    """Break caught: the foreign key on `raw_boxscore_player` refuses the rebuild.
+
+    From 2026-12-15 every nightly run failed here: the E2026 games had links, and
+    deleting their box score rows raised a ForeignKeyViolation. The fake cannot
+    raise it, so the order that avoids it is asserted: copy, delete the links,
+    delete the box score rows, store the new ones, put the links back.
+    """
+    connection = loader_connection()
+    cache = _season_cache(live_cache, fixture_games_root)
+
+    rebuild_revised_game(connection, cache, SEASON, REBUILT_GAME)
+
+    queries = [query for query, _ in connection.executions]
+
+    def position(start: str) -> int:
+        matches = [i for i, query in enumerate(queries) if query.strip().startswith(start)]
+        assert len(matches) == 1, f"{start!r} ran {len(matches)} times"
+        return matches[0]
+
+    steps = [
+        position("CREATE TEMP TABLE kept_person_game_link"),
+        position("DELETE FROM person_game_link"),
+        position("DELETE FROM raw_boxscore_player"),
+        position("INSERT INTO raw_boxscore_player"),
+        position("INSERT INTO person_game_link"),
+    ]
+    assert steps == sorted(steps)
+    assert connection.transactions_committed == 1
 
 
 def test_no_statement_the_rebuild_runs_carries_another_identity(
