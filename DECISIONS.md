@@ -235,6 +235,23 @@ connection pool; timeouts and a per-subject cap ship with it; `protocol.py`,
 `scripts/mcp_server.py` and `ReadOnlyConnectionManager` stay unmodified (the
 Order 7c latency evidence was measured through them).
 
+### Decision 26 addendum · Reader access to source application times
+
+On 2026-11-28 the owner approved read access to three columns of
+`public.game_source_state` for `el_reader`. The join keys `season_code` and
+`gamecode` identify the game. The `applied_at` timestamp lets a consumer reject
+a source revision that arrived after its cutoff. Game date alone cannot
+establish when the revision became available.
+
+The live record is `20261128171710` / `elcore_reader_provenance_columns`.
+The local pair `0029a_reader_provenance_columns` reproduces that existing
+grant on clean installs. The SQL comes from `9a512ef`, whose provisional
+numbers 0033 and 95 are already used on master for the roster and foul
+views and the game statistics decision respectively. Both retain their
+original meaning. This addendum records the existing access boundary.
+Checksums, table-wide reads and writes remain excluded. No role attributes,
+row security policies or anonymous or authenticated grants change.
+
 ## 27. Roster persons are linked to box-score players by within-game observation
 
 `person_game_link` pairs people who appear in the same game's v2 stats and box
